@@ -26,7 +26,9 @@ install -Dm644 "$repo/browser/chrome/userChrome.css" "$root/usr/share/rice/floor
 install -Dm644 "$repo/browser/chrome/userContent.css" "$root/usr/share/rice/floorp/chrome/userContent.css"
 install -Dm644 "$repo/browser/chrome/rice-palette.css" "$root/usr/share/rice/floorp/chrome/rice-palette.css"
 if [ -f "$root/usr/share/icons/Bibata-Modern-Classic.tar.xz" ]; then
-    tar -xJf "$root/usr/share/icons/Bibata-Modern-Classic.tar.xz" -C "$root/usr/share/icons/"
+    if [ ! -d "$root/usr/share/icons/Bibata-Modern-Classic" ]; then
+        tar -xJf "$root/usr/share/icons/Bibata-Modern-Classic.tar.xz" -C "$root/usr/share/icons/"
+    fi
     rm -f "$root/usr/share/icons/Bibata-Modern-Classic.tar.xz"
 fi
 "$work/rice" theme apply --root "$root"
