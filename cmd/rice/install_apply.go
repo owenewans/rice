@@ -152,7 +152,7 @@ func installApply() error {
 	}
 	defer installCommand("", "umount", target)
 	fmt.Println("Copying the offline system…")
-	copyArgs := []string{"-aHAX", "--numeric-ids", "--one-file-system", "--exclude=/home/artix/"}
+	copyArgs := []string{"-aHAX", "--numeric-ids", "--one-file-system", "--exclude=/home/artix/", "--exclude=/etc/skel/.config/autostart/live-session.desktop"}
 	if !req.Options.NVIDIA {
 		copyArgs = append(copyArgs, "--exclude=/"+nvidiaDir+"/")
 	}

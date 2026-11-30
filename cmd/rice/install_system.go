@@ -76,6 +76,7 @@ func configureInstalled(target, rootUUID string, o installOptions) error {
 	for _, name := range []string{
 		"etc/profile.d/rice-live.sh", "etc/runit/sv/agetty-tty1/conf", "usr/share/applications/rice-install.desktop",
 		"etc/runit/runsvdir/default/agetty-tty2", "etc/runit/runsvdir/default/pacman-init", "etc/sudoers.d/g_wheel",
+		"etc/rc/sysinit/98-live",
 	} {
 		if err := os.Remove(filepath.Join(target, name)); err != nil && !os.IsNotExist(err) {
 			return err
