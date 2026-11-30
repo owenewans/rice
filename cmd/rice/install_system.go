@@ -114,8 +114,7 @@ func configureInstalled(target, rootUUID string, o installOptions) error {
 		lyUser, lySession = o.Username, "rice"
 	}
 	settings := map[string]string{
-		"auto_login_user": lyUser, "auto_login_session": lySession, "tty": "2", "start_cmd": "/usr/bin/rice-boot-ready",
-		"bg": "0x00" + o.Background[1:], "fg": "0x00" + o.Foreground[1:], "border_fg": "0x00" + o.Accent[1:],
+		"auto_login_user": lyUser, "auto_login_session": lySession, "tty": "2", "start_cmd": "/usr/bin/rice-ly-start",
 	}
 	if err := write("etc/ly/config.ini", updateSettings(string(ly), settings)); err != nil {
 		return err
@@ -127,6 +126,7 @@ func configureInstalled(target, rootUUID string, o installOptions) error {
 	return write("boot/EFI/rice/limine.conf", fmt.Sprintf(`timeout: %s
 interface_branding: Artix
 interface_branding_color: %s
+interface_help_color: %s
 term_background: FF%s
 term_foreground: %s
 terse: yes
@@ -136,7 +136,7 @@ terse: yes
     path: boot():/vmlinuz-linux
     module_path: boot():/initramfs-linux.img
     cmdline: root=UUID=%s rw
-`, timeout, o.Accent[1:], o.Background[1:], o.Foreground[1:], rootUUID))
+`, timeout, o.Accent[1:], o.Accent[1:], o.Background[1:], o.Foreground[1:], rootUUID))
 }
 
 func updateSettings(original string, settings map[string]string) string {

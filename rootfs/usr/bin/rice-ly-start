@@ -1,0 +1,4 @@
+#!/bin/sh
+set -eu
+/usr/bin/rice-boot-ready
+cat /usr/share/rice/theme/ly-vt-palette >/dev/tty2

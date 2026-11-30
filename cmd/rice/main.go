@@ -111,6 +111,7 @@ func applyTheme(root string) error {
 		"dms.json":         string(dms) + "\n",
 		"mango.conf":       fmt.Sprintf("focus_color=0x%06xff\nborder_color=0x%06xff\n", accent, outline),
 		"foot.ini":         fmt.Sprintf("[colors-dark]\nbackground=%06x\nforeground=%06x\nselection-background=%06x\nselection-foreground=%s\n", bg, fg, accent, onAccent[1:]),
+		"ly-vt-palette":    fmt.Sprintf("\x1b]P0%06x\x1b]P5%06x\x1b]P7%06x", bg, accent, fg),
 		"rice-palette.css": fmt.Sprintf(":root {\n  --rice-background: %s;\n  --rice-foreground: %s;\n  --rice-accent: %s;\n  --rice-on-accent: %s;\n  --rice-surface: %s;\n  --rice-surface-high: %s;\n  --rice-outline: %s;\n}\n", color(bg), color(fg), color(accent), onAccent, color(surface), color(high), color(outline)),
 	} {
 		if err := replace(filepath.Join(dir, name), data); err != nil {
@@ -118,8 +119,8 @@ func applyTheme(root string) error {
 		}
 	}
 	lyColors := map[string]string{
-		"bg": fmt.Sprintf("0x00%06x", bg), "fg": fmt.Sprintf("0x00%06x", fg),
-		"border_fg": fmt.Sprintf("0x00%06x", accent),
+		"full_color": "false", "bg": "0x00000001", "fg": "0x00000008",
+		"border_fg": "0x00000006",
 	}
 	if err := updateThemeFile(filepath.Join(root, "etc/ly/config.ini"), func(contents string) string {
 		return updateSettings(contents, lyColors)
@@ -129,6 +130,7 @@ func applyTheme(root string) error {
 	limineColors := map[string]string{
 		"term_background": fmt.Sprintf("FF%06X", bg), "term_foreground": fmt.Sprintf("%06X", fg),
 		"interface_branding_color": fmt.Sprintf("%06X", accent),
+		"interface_help_color":     fmt.Sprintf("%06X", accent),
 	}
 	if err := updateThemeFile(filepath.Join(root, "boot/EFI/rice/limine.conf"), func(contents string) string {
 		global, entries, found := strings.Cut(contents, "\n/")
