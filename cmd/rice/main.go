@@ -117,7 +117,45 @@ func applyTheme(root string) error {
 			return err
 		}
 	}
+	lyColors := map[string]string{
+		"bg": fmt.Sprintf("0x00%06x", bg), "fg": fmt.Sprintf("0x00%06x", fg),
+		"border_fg": fmt.Sprintf("0x00%06x", accent),
+	}
+	if err := updateThemeFile(filepath.Join(root, "etc/ly/config.ini"), func(contents string) string {
+		return updateSettings(contents, lyColors)
+	}); err != nil {
+		return err
+	}
+	limineColors := map[string]string{
+		"term_background": fmt.Sprintf("FF%06X", bg), "term_foreground": fmt.Sprintf("%06X", fg),
+		"interface_branding_color": fmt.Sprintf("%06X", accent),
+	}
+	if err := updateThemeFile(filepath.Join(root, "boot/EFI/rice/limine.conf"), func(contents string) string {
+		global, entries, found := strings.Cut(contents, "\n/")
+		global = updateConfig(global, ":", limineColors)
+		if found {
+			return global + "/" + entries
+		}
+		return global
+	}); err != nil {
+		return err
+	}
 	return nil
+}
+
+func updateThemeFile(path string, update func(string) string) error {
+	original, err := os.ReadFile(path)
+	if os.IsNotExist(err) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	info, err := os.Stat(path)
+	if err != nil {
+		return err
+	}
+	return replaceMode(path, update(string(original)), info.Mode().Perm())
 }
 
 func mix(a, b, percent uint32) uint32 {
@@ -130,6 +168,10 @@ func mix(a, b, percent uint32) uint32 {
 }
 
 func replace(path, data string) error {
+	return replaceMode(path, data, 0644)
+}
+
+func replaceMode(path, data string, mode os.FileMode) error {
 	f, err := os.CreateTemp(filepath.Dir(path), ".rice-theme-*")
 	if err != nil {
 		return err
@@ -139,8 +181,14 @@ func replace(path, data string) error {
 	if _, err := f.WriteString(data); err != nil {
 		return err
 	}
-	if err := f.Chmod(0644); err != nil {
+	info, err := f.Stat()
+	if err != nil {
 		return err
+	}
+	if info.Mode().Perm() != mode {
+		if err := f.Chmod(mode); err != nil {
+			return err
+		}
 	}
 	if err := f.Close(); err != nil {
 		return err

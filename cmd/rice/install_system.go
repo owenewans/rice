@@ -73,7 +73,7 @@ func configureInstalled(target, rootUUID string, o installOptions) error {
 		return err
 	}
 	for _, name := range []string{
-		"etc/profile.d/rice-live.sh", "etc/runit/sv/agetty-tty1/conf", "etc/local.d/10-rice-mouth.start",
+		"etc/profile.d/rice-live.sh", "etc/runit/sv/agetty-tty1/conf", "usr/share/applications/rice-install.desktop",
 		"etc/runit/runsvdir/default/agetty-tty2", "etc/runit/runsvdir/default/pacman-init", "etc/sudoers.d/g_wheel",
 	} {
 		if err := os.Remove(filepath.Join(target, name)); err != nil && !os.IsNotExist(err) {
@@ -114,7 +114,7 @@ func configureInstalled(target, rootUUID string, o installOptions) error {
 		lyUser, lySession = o.Username, "rice"
 	}
 	settings := map[string]string{
-		"auto_login_user": lyUser, "auto_login_session": lySession, "tty": "2",
+		"auto_login_user": lyUser, "auto_login_session": lySession, "tty": "2", "start_cmd": "/usr/bin/rice-boot-ready",
 		"bg": "0x00" + o.Background[1:], "fg": "0x00" + o.Foreground[1:], "border_fg": "0x00" + o.Accent[1:],
 	}
 	if err := write("etc/ly/config.ini", updateSettings(string(ly), settings)); err != nil {
@@ -140,20 +140,31 @@ terse: yes
 }
 
 func updateSettings(original string, settings map[string]string) string {
+	return updateConfig(original, "=", settings)
+}
+
+func updateConfig(original, separator string, settings map[string]string) string {
 	lines := strings.Split(strings.TrimRight(original, "\n"), "\n")
 	seen := make(map[string]bool, len(settings))
 	for i, line := range lines {
-		key, _, found := strings.Cut(line, "=")
+		key, _, found := strings.Cut(line, separator)
 		key = strings.TrimSpace(key)
 		if value, ok := settings[key]; found && ok {
-			lines[i] = key + " = " + value
+			lines[i] = formatSetting(key, separator, value)
 			seen[key] = true
 		}
 	}
 	for key, value := range settings {
 		if !seen[key] {
-			lines = append(lines, key+" = "+value)
+			lines = append(lines, formatSetting(key, separator, value))
 		}
 	}
 	return strings.Join(lines, "\n") + "\n"
+}
+
+func formatSetting(key, separator, value string) string {
+	if separator == "=" {
+		return key + " = " + value
+	}
+	return key + separator + " " + value
 }
