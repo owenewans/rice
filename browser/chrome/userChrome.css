@@ -445,3 +445,69 @@ findbar input {
   outline: 2px solid var(--rice-accent) !important;
   outline-offset: -1px !important;
 }
+
+/* ==========================================================================
+   6. Bookmarks Bar, Sidebar, Downloads Panel & Notifications
+   ========================================================================== */
+
+#PersonalToolbar {
+  padding-block: 2px !important;
+  border-bottom: 1px solid color-mix(in srgb, var(--rice-outline) 30%, transparent) !important;
+}
+
+#PlacesToolbarItems > .bookmark-item {
+  border-radius: 9999px !important;
+  padding: 4px 10px !important;
+  margin-inline: 2px !important;
+}
+
+#PlacesToolbarItems > .bookmark-item:hover {
+  background-color: var(--rice-surface) !important;
+}
+
+#sidebar-header {
+  background-color: var(--rice-surface) !important;
+  color: var(--rice-foreground) !important;
+  border-bottom: 1px solid var(--rice-outline) !important;
+  padding: 8px 12px !important;
+}
+
+#sidebar-search-container,
+#sidebar-switcher-target {
+  border-radius: 9999px !important;
+}
+
+#sidebar-box {
+  border-inline-end: 1px solid var(--rice-outline) !important;
+}
+
+/* Downloads item styling */
+#downloadsListBox {
+  background: transparent !important;
+  padding: 4px !important;
+}
+
+richlistitem[type="download"] {
+  border-radius: 12px !important;
+  padding: 8px !important;
+  margin-block: 2px !important;
+}
+
+richlistitem[type="download"]:hover {
+  background-color: color-mix(in srgb, var(--rice-accent) 20%, var(--rice-surface-high)) !important;
+}
+
+/* Notification Infobars */
+notification-message,
+.notificationbox-stack {
+  background-color: var(--rice-surface-high) !important;
+  color: var(--rice-foreground) !important;
+  border: 1px solid var(--rice-outline) !important;
+  border-radius: 14px !important;
+}
+
+/* Thin matching scrollbars */
+* {
+  scrollbar-color: var(--rice-outline) transparent !important;
+  scrollbar-width: thin !important;
+}
