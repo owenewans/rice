@@ -1,10 +1,27 @@
 #!/bin/sh
 set -eu
+
+if [ -z "${XDG_RUNTIME_DIR:-}" ]; then
+    uid=$(id -u)
+    for _ in 1 2 3 4 5; do
+        if [ -d "/run/user/$uid" ]; then
+            export XDG_RUNTIME_DIR="/run/user/$uid"
+            break
+        fi
+        sleep 0.2
+    done
+    if [ -z "${XDG_RUNTIME_DIR:-}" ]; then
+        export XDG_RUNTIME_DIR="/tmp/user-$uid"
+        mkdir -p "$XDG_RUNTIME_DIR"
+        chmod 0700 "$XDG_RUNTIME_DIR"
+    fi
+fi
+
 export XDG_CURRENT_DESKTOP=mango XDG_SESSION_DESKTOP=mango XDG_SESSION_TYPE=wayland
 export XCURSOR_THEME=Bibata-Modern-Classic XCURSOR_SIZE=24
+
 exec dbus-run-session -- sh -c '
     set -eu
-    : "${XDG_RUNTIME_DIR:?Rice needs a PAM session with XDG_RUNTIME_DIR}"
     pipewire &
     pipewire_pid=$!
     wireplumber_pid=
