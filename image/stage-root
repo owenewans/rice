@@ -1,0 +1,27 @@
+#!/bin/sh
+set -eu
+
+if [ "$#" -ne 1 ]; then
+    echo 'Usage: stage-root ARTIX_TARGET_ROOT' >&2
+    exit 2
+fi
+root=$(realpath -e "$1")
+if [ "$root" = / ] || [ ! -f "$root/etc/artix-release" ] || [ ! -d "$root/etc/runit/runsvdir" ]; then
+    echo 'A separate Artix runit target root is required' >&2
+    exit 1
+fi
+repo=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+work=$(mktemp -d)
+trap 'rm -rf -- "$work"' EXIT
+trap 'exit 1' HUP INT TERM
+(
+    cd "$repo"
+    CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -o "$work/rice" ./cmd/rice
+    CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -o "$work/mouth" ./cmd/mouth
+)
+cp -a "$repo/rootfs/." "$root/"
+install -Dm755 "$work/rice" "$root/usr/bin/rice"
+install -Dm755 "$work/mouth" "$root/usr/bin/mouth"
+install -Dm644 "$repo/browser/chrome/userChrome.css" "$root/usr/share/rice/floorp/chrome/userChrome.css"
+install -Dm644 "$repo/browser/chrome/rice-palette.css" "$root/usr/share/rice/floorp/chrome/rice-palette.css"
+"$work/rice" theme apply --root "$root"
