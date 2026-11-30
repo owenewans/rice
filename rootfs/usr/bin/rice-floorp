@@ -1,0 +1,22 @@
+#!/bin/sh
+set -eu
+
+state=${XDG_DATA_HOME:-$HOME/.local/share}/rice
+profile=$state/floorp-profile
+if [ ! -d "$profile" ]; then
+    umask 077
+    mkdir -p "$state"
+    seed=$(mktemp -d "$state/.floorp-XXXXXX")
+    trap 'rm -rf -- "$seed"' EXIT
+    trap 'exit 1' HUP INT TERM
+    mkdir "$seed/chrome"
+    cp /usr/share/rice/floorp/chrome/*.css "$seed/chrome/"
+    cat >"$seed/prefs.js" <<'PREFS'
+user_pref("toolkit.legacyUserProfileCustomizations.stylesheets", true);
+user_pref("floorp.design.configs", "{\"globalConfigs\":{\"userInterface\":\"fluerial\"}}");
+PREFS
+    mv -nT -- "$seed" "$profile"
+    rm -rf -- "$seed"
+    trap - EXIT HUP INT TERM
+fi
+exec floorp --profile "$profile" "$@"

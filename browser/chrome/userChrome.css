@@ -19,7 +19,7 @@
   font-family: Roboto, sans-serif !important;
 }
 
-#TabsToolbar, #sidebar-box {
+#navigator-toolbox :is(#TabsToolbar, #nav-bar, #PersonalToolbar), #sidebar-box {
   background-color: var(--rice-background) !important;
   color: var(--rice-foreground) !important;
 }
@@ -28,12 +28,25 @@
   border-radius: 999px !important;
 }
 
-.tabbrowser-tab[selected] .tab-background {
+#TabsToolbar .tabbrowser-tab[visuallyselected] .tab-background {
+  border-radius: 999px !important;
+  opacity: 1 !important;
   background: var(--rice-accent) !important;
   box-shadow: none !important;
 }
 
-.tabbrowser-tab[selected] .tab-content {
+#TabsToolbar .tabbrowser-tab[visuallyselected] .tab-background::before,
+#TabsToolbar .tabbrowser-tab[visuallyselected] .tab-background::after {
+  box-shadow: none !important;
+}
+
+#TabsToolbar #tabbrowser-tabs .tabbrowser-tab:is([selected], [visuallyselected]) {
+  background-color: var(--rice-accent) !important;
+  border-radius: 999px !important;
+  color: var(--rice-on-accent) !important;
+}
+
+#TabsToolbar #tabbrowser-tabs .tabbrowser-tab:is([selected], [visuallyselected]) .tab-content {
   color: var(--rice-on-accent) !important;
 }
 

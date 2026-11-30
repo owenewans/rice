@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=Floorp
+GenericName=Web Browser
+Exec=/usr/bin/rice-floorp %u
+Icon=floorp
+Terminal=false
+Type=Application
+Categories=Network;WebBrowser;
+MimeType=text/html;application/xhtml+xml;x-scheme-handler/http;x-scheme-handler/https;
