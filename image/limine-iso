@@ -38,7 +38,8 @@ editor_enabled: no
 term_margin: 32
 term_margin_gradient: 4
 terse: yes
-CONFIG
+
+/Artix
     protocol: linux
     path: boot():/boot/vmlinuz-x86_64
     module_path: boot():/boot/intel-ucode.img
