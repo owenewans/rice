@@ -41,6 +41,14 @@ terse: yes
 
 /Artix
     protocol: linux
+    path: fslabel($label):/boot/vmlinuz-x86_64
+    module_path: fslabel($label):/boot/intel-ucode.img
+    module_path: fslabel($label):/boot/amd-ucode.img
+    module_path: fslabel($label):/boot/initramfs-x86_64.img
+    cmdline: label=$label lang=en_US keytable=us tz=UTC
+
+/Artix (Direct Boot)
+    protocol: linux
     path: boot():/boot/vmlinuz-x86_64
     module_path: boot():/boot/intel-ucode.img
     module_path: boot():/boot/amd-ucode.img
@@ -50,8 +58,12 @@ CONFIG
 
 truncate -s 16M "$work/efi.img"
 mkfs.fat "$work/efi.img" >/dev/null
-mmd -i "$work/efi.img" ::/EFI ::/EFI/BOOT
+mmd -i "$work/efi.img" ::/EFI ::/EFI/BOOT ::/boot ::/boot/limine ::/limine
 mcopy -i "$work/efi.img" "$limine_efi" ::/EFI/BOOT/BOOTX64.EFI
+mcopy -i "$work/efi.img" "$work/limine.conf" ::/EFI/BOOT/limine.conf
+mcopy -i "$work/efi.img" "$work/limine.conf" ::/limine.conf
+mcopy -i "$work/efi.img" "$work/limine.conf" ::/boot/limine/limine.conf
+
 rootfs=${4:-}
 kernel=${5:-}
 initramfs=${6:-}
@@ -71,11 +83,16 @@ if [ -n "$rootfs" ]; then
         exit 1
     fi
 fi
-# limine.conf lives on the ISO so boot(): resolves the volume containing the kernel.
+
+# Map limine.conf to all standard candidate paths on the ISO image
 xorriso -indev "$source_iso" -outdev "$output_iso" \
     "$@" \
     -boot_image any discard \
     -map "$work/limine.conf" /limine.conf \
+    -map "$work/limine.conf" /limine/limine.conf \
+    -map "$work/limine.conf" /boot/limine.conf \
+    -map "$work/limine.conf" /boot/limine/limine.conf \
+    -map "$work/limine.conf" /EFI/BOOT/limine.conf \
     -map "$work/efi.img" /boot/efi.img \
     -append_partition 2 0xef "$work/efi.img" \
     -boot_image any appended_part_as=gpt \
