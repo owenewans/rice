@@ -1,0 +1,121 @@
+package main
+
+import (
+	"bufio"
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+)
+
+func main() {
+	root := "/"
+	args := os.Args[1:]
+	if len(args) == 4 && args[2] == "--root" && filepath.IsAbs(args[3]) {
+		root = args[3]
+		args = args[:2]
+	}
+	if len(args) != 2 || args[0] != "theme" || args[1] != "apply" {
+		fmt.Fprintln(os.Stderr, "usage: rice theme apply [--root /path]")
+		os.Exit(2)
+	}
+	if err := applyTheme(root); err != nil {
+		fmt.Fprintln(os.Stderr, "rice:", err)
+		os.Exit(1)
+	}
+}
+
+func applyTheme(root string) error {
+	f, err := os.Open(filepath.Join(root, "etc/rice/theme.conf"))
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	p := map[string]uint32{}
+	s := bufio.NewScanner(f)
+	for s.Scan() {
+		line := strings.TrimSpace(s.Text())
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		k, v, ok := strings.Cut(line, "=")
+		k, v = strings.TrimSpace(k), strings.TrimSpace(v)
+		n, err := strconv.ParseUint(strings.TrimPrefix(v, "#"), 16, 24)
+		_, duplicate := p[k]
+		if !ok || duplicate || (k != "background" && k != "foreground" && k != "accent") || len(v) != 7 || v[0] != '#' || err != nil {
+			return fmt.Errorf("invalid theme setting: %q", line)
+		}
+		p[k] = uint32(n)
+	}
+	if err := s.Err(); err != nil {
+		return err
+	}
+	if len(p) != 3 {
+		return fmt.Errorf("theme requires background, foreground and accent")
+	}
+	bg, fg, accent := p["background"], p["foreground"], p["accent"]
+	surface, high, outline := mix(bg, fg, 7), mix(bg, fg, 13), mix(bg, fg, 52)
+	onAccent := "#ffffff"
+	if (accent>>16)*299+((accent>>8)&255)*587+(accent&255)*114 >= 128000 {
+		onAccent = "#000000"
+	}
+	color := func(n uint32) string { return fmt.Sprintf("#%06x", n) }
+	dms, err := json.MarshalIndent(map[string]string{
+		"name": "Rice", "primary": color(accent), "primaryText": onAccent,
+		"primaryContainer": color(mix(bg, accent, 30)), "secondary": color(mix(accent, fg, 30)),
+		"surface": color(surface), "surfaceText": color(fg), "surfaceVariant": color(high),
+		"surfaceVariantText": color(fg), "surfaceTint": color(accent), "background": color(bg),
+		"backgroundText": color(fg), "outline": color(outline), "surfaceContainerLowest": color(bg),
+		"surfaceContainerLow": color(surface), "surfaceContainer": color(mix(bg, fg, 10)),
+		"surfaceContainerHigh": color(high), "surfaceContainerHighest": color(mix(bg, fg, 18)),
+		"error": "#ffb4ab", "warning": "#ffcc80", "info": "#a9c7ff",
+	}, "", "  ")
+	if err != nil {
+		return err
+	}
+	dir := filepath.Join(root, "usr/share/rice/theme")
+	if err := os.MkdirAll(dir, 0755); err != nil {
+		return err
+	}
+	for name, data := range map[string]string{
+		"dms.json":         string(dms) + "\n",
+		"mango.conf":       fmt.Sprintf("focus_color=0x%06xff\nborder_color=0x%06xff\n", accent, outline),
+		"foot.ini":         fmt.Sprintf("[colors-dark]\nbackground=%06x\nforeground=%06x\nselection-background=%06x\nselection-foreground=%s\n", bg, fg, accent, onAccent[1:]),
+		"rice-palette.css": fmt.Sprintf(":root {\n  --rice-background: %s;\n  --rice-foreground: %s;\n  --rice-accent: %s;\n  --rice-on-accent: %s;\n  --rice-surface: %s;\n  --rice-surface-high: %s;\n  --rice-outline: %s;\n}\n", color(bg), color(fg), color(accent), onAccent, color(surface), color(high), color(outline)),
+	} {
+		if err := replace(filepath.Join(dir, name), data); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func mix(a, b, percent uint32) uint32 {
+	var result uint32
+	for shift := uint(0); shift < 24; shift += 8 {
+		x, y := (a>>shift)&255, (b>>shift)&255
+		result |= ((x*(100-percent) + y*percent + 50) / 100) << shift
+	}
+	return result
+}
+
+func replace(path, data string) error {
+	f, err := os.CreateTemp(filepath.Dir(path), ".rice-theme-*")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(f.Name())
+	defer f.Close()
+	if _, err := f.WriteString(data); err != nil {
+		return err
+	}
+	if err := f.Chmod(0644); err != nil {
+		return err
+	}
+	if err := f.Close(); err != nil {
+		return err
+	}
+	return os.Rename(f.Name(), path)
+}
