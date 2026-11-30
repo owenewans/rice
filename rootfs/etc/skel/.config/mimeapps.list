@@ -1,6 +1,6 @@
 [Default Applications]
-text/html=rice-floorp.desktop;
-application/xhtml+xml=rice-floorp.desktop;
-x-scheme-handler/http=rice-floorp.desktop;
-x-scheme-handler/https=rice-floorp.desktop;
+text/html=rice-firefox.desktop;
+application/xhtml+xml=rice-firefox.desktop;
+x-scheme-handler/http=rice-firefox.desktop;
+x-scheme-handler/https=rice-firefox.desktop;
 inode/directory=dev.duxlabs.files.desktop;

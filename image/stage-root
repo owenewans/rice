@@ -22,9 +22,11 @@ trap 'exit 1' HUP INT TERM
 cp -a "$repo/rootfs/." "$root/"
 install -Dm755 "$work/rice" "$root/usr/bin/rice"
 install -Dm755 "$work/mouth" "$root/usr/bin/mouth"
-install -Dm644 "$repo/browser/chrome/userChrome.css" "$root/usr/share/rice/floorp/chrome/userChrome.css"
-install -Dm644 "$repo/browser/chrome/userContent.css" "$root/usr/share/rice/floorp/chrome/userContent.css"
-install -Dm644 "$repo/browser/chrome/rice-palette.css" "$root/usr/share/rice/floorp/chrome/rice-palette.css"
+install -Dm644 "$repo/browser/chrome/userChrome.css" "$root/usr/share/rice/firefox/chrome/userChrome.css"
+install -Dm644 "$repo/browser/chrome/userContent.css" "$root/usr/share/rice/firefox/chrome/userContent.css"
+install -Dm644 "$repo/browser/chrome/rice-palette.css" "$root/usr/share/rice/firefox/chrome/rice-palette.css"
+mkdir -p "$root/usr/share/rice/floorp"
+ln -sfn ../firefox/chrome "$root/usr/share/rice/floorp/chrome"
 if [ -f "$root/usr/share/icons/Bibata-Modern-Classic.tar.xz" ]; then
     if [ ! -d "$root/usr/share/icons/Bibata-Modern-Classic" ]; then
         tar -xJf "$root/usr/share/icons/Bibata-Modern-Classic.tar.xz" -C "$root/usr/share/icons/"

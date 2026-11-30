@@ -1,33 +1,93 @@
 @import url("rice-palette.css");
 @import url("file:///usr/share/rice/theme/rice-palette.css");
 
-:root {
+/* ==========================================================================
+   Material Design 3 (Expressive) Theme for Firefox
+   Extracted & Adapted from Firefox 161 Design System Tokens
+   ========================================================================== */
+
+:root,
+:host {
+  /* System colors mapped to Rice Material palette */
   --toolbar-bgcolor: var(--rice-background) !important;
   --toolbar-color: var(--rice-foreground) !important;
-  --toolbarbutton-border-radius: 999px !important;
+  --toolbar-background-color: var(--rice-background) !important;
+  --toolbar-color: var(--rice-foreground) !important;
+  
+  --toolbar-field-background-color: var(--rice-surface) !important;
+  --toolbar-field-color: var(--rice-foreground) !important;
+  --toolbar-field-focus-background-color: var(--rice-surface-high) !important;
+  --toolbar-field-focus-color: var(--rice-foreground) !important;
+  --toolbar-field-border-color: var(--rice-outline) !important;
+  
+  --toolbarbutton-border-radius: 9999px !important;
+  --toolbarbutton-icon-fill: var(--rice-foreground) !important;
   --toolbarbutton-hover-background: color-mix(in srgb, var(--rice-foreground) 10%, transparent) !important;
+  --toolbarbutton-active-background: color-mix(in srgb, var(--rice-accent) 25%, transparent) !important;
+  
+  --tab-border-radius: 9999px !important;
+  --tab-background-color: transparent !important;
+  --tab-background-color-hover: var(--rice-surface) !important;
+  --tab-background-color-selected: color-mix(in srgb, var(--rice-accent) 30%, var(--rice-surface)) !important;
+  --tab-text-color: var(--rice-foreground) !important;
+  --tab-text-color-selected: var(--rice-foreground) !important;
+  --tab-border-color: transparent !important;
+  --tab-border-color-selected: var(--rice-accent) !important;
+  
+  --urlbar-border-radius: 9999px !important;
+  --urlbar-background-color: var(--rice-surface) !important;
+  --urlbar-background-color-focus: var(--rice-surface-high) !important;
+  --urlbar-box-background-color: transparent !important;
+  --urlbar-box-background-color-hover: color-mix(in srgb, var(--rice-foreground) 12%, transparent) !important;
+  --urlbar-box-background-color-active: color-mix(in srgb, var(--rice-accent) 25%, transparent) !important;
+  --urlbar-box-text-color: var(--rice-foreground) !important;
+  --urlbarView-highlight-background: color-mix(in srgb, var(--rice-accent) 22%, var(--rice-surface-high)) !important;
+  --urlbarView-highlight-color: var(--rice-foreground) !important;
+  
+  --panel-background: var(--rice-surface-high) !important;
+  --panel-color: var(--rice-foreground) !important;
+  --panel-border-color: var(--rice-outline) !important;
+  --panel-border-radius: 16px !important;
+  
   --arrowpanel-background: var(--rice-surface-high) !important;
   --arrowpanel-color: var(--rice-foreground) !important;
+  --arrowpanel-border-color: var(--rice-outline) !important;
   --arrowpanel-border-radius: 16px !important;
-  --toolbar-field-background-color: var(--rice-surface) !important;
-  --toolbar-field-focus-background-color: var(--rice-surface-high) !important;
-  --toolbar-field-color: var(--rice-foreground) !important;
-  --toolbar-field-focus-color: var(--rice-foreground) !important;
-  --urlbarView-highlight-background: color-mix(in srgb, var(--rice-accent) 23%, var(--rice-surface-high)) !important;
-  --urlbarView-highlight-color: var(--rice-foreground) !important;
+  
+  --color-accent-primary: var(--rice-accent) !important;
+  --color-accent-primary-hover: color-mix(in srgb, var(--rice-accent) 85%, white) !important;
+  --color-accent-primary-active: color-mix(in srgb, var(--rice-accent) 70%, black) !important;
+  --focus-outline-color: var(--rice-accent) !important;
+
+  /* Material Foundation Elevation & Shadows */
+  --box-shadow-level-1: 0 1px 3px rgba(0, 0, 0, 0.3) !important;
+  --box-shadow-level-2: 0 4px 8px rgba(0, 0, 0, 0.35) !important;
+  --box-shadow-level-3: 0 8px 16px rgba(0, 0, 0, 0.4) !important;
+  --box-shadow-level-4: 0 12px 24px rgba(0, 0, 0, 0.45) !important;
+
+  /* Card and Content Border */
+  --card-border-color: var(--rice-outline) !important;
+  --card-background-color: var(--rice-surface) !important;
+
+  font-family: Roboto, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif !important;
   color-scheme: dark !important;
 }
 
-#navigator-toolbox, #sidebar-box, panel, menupopup {
-  font-family: Roboto, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif !important;
-}
-
-#navigator-toolbox :is(#TabsToolbar, #nav-bar, #PersonalToolbar), #sidebar-box {
+/* Base Browser Window & Toolboxes */
+#main-window,
+#browser,
+#navigator-toolbox,
+#TabsToolbar,
+#nav-bar,
+#PersonalToolbar,
+#sidebar-box,
+#sidebar-main {
   background-color: var(--rice-background) !important;
   color: var(--rice-foreground) !important;
+  border-color: var(--rice-outline) !important;
 }
 
-/* Remove useless clutter buttons */
+/* Eliminate clutter & distracting buttons */
 #firefox-view-button,
 #wrapper-firefox-view-button,
 #save-to-pocket-button,
@@ -43,85 +103,220 @@
   display: none !important;
 }
 
-.tab-background, #urlbar-background {
-  border-radius: 999px !important;
+/* ==========================================================================
+   1. Tabs Styling (Material 3 Pill Tabs)
+   ========================================================================== */
+
+#TabsToolbar {
+  min-height: 44px !important;
+  padding-block: 4px !important;
 }
 
-#tabbrowser-tabs .tab-background:is([selected], [visuallyselected]),
-#tabbrowser-tabs .tabbrowser-tab:is([selected], [visuallyselected]) .tab-background {
-  --tab-background-color-selected: color-mix(in srgb, var(--rice-accent) 38%, var(--rice-background)) !important;
-  border-radius: 999px !important;
-  opacity: 1 !important;
-  background: var(--tab-background-color-selected) !important;
-  box-shadow: inset 0 0 0 1px var(--rice-accent) !important;
-  transition: none !important;
+.tabbrowser-tab {
+  padding-inline: 3px !important;
 }
 
-#tabbrowser-tabs .tab-background:is([selected], [visuallyselected])::before,
-#tabbrowser-tabs .tab-background:is([selected], [visuallyselected])::after {
-  content: none !important;
+.tab-background {
+  border-radius: 9999px !important;
+  margin-block: 4px !important;
+  transition: background-color 160ms cubic-bezier(0.2, 0, 0, 1), box-shadow 160ms cubic-bezier(0.2, 0, 0, 1) !important;
+  border: 1px solid transparent !important;
 }
 
-#tabbrowser-tabs .tab-content[selected],
-#tabbrowser-tabs .tabbrowser-tab:is([selected], [visuallyselected]) .tab-content {
+.tabbrowser-tab:hover > .tab-stack > .tab-background:not([selected="true"]) {
+  background-color: var(--rice-surface) !important;
+  border-color: color-mix(in srgb, var(--rice-outline) 30%, transparent) !important;
+}
+
+.tabbrowser-tab:is([selected="true"], [multiselected="true"]) > .tab-stack > .tab-background {
+  background-color: color-mix(in srgb, var(--rice-accent) 28%, var(--rice-surface)) !important;
+  border-color: var(--rice-accent) !important;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3) !important;
+}
+
+.tab-content {
+  padding-inline: 12px !important;
+}
+
+.tab-label {
+  font-weight: 500 !important;
+  color: var(--rice-foreground) !important;
+}
+
+.tabbrowser-tab[selected="true"] .tab-label {
+  font-weight: 600 !important;
+  color: #ffffff !important;
+}
+
+/* Remove default tab borders & line indicators */
+.tab-background::before,
+.tab-background::after,
+.tabbrowser-tab::before,
+.tabbrowser-tab::after {
+  display: none !important;
+}
+
+.tab-line {
+  display: none !important;
+}
+
+/* Tab Close Button */
+.tab-close-button {
+  border-radius: 9999px !important;
+  padding: 4px !important;
+  width: 20px !important;
+  height: 20px !important;
+  margin-inline-start: 4px !important;
+  transition: background-color 120ms ease !important;
+}
+
+.tab-close-button:hover {
+  background-color: color-mix(in srgb, var(--rice-foreground) 15%, transparent) !important;
+  color: #ffffff !important;
+}
+
+/* New Tab Button */
+#tabs-newtab-button,
+#new-tab-button {
+  border-radius: 9999px !important;
+  width: 32px !important;
+  height: 32px !important;
+  margin-inline: 4px !important;
+  background-color: var(--rice-surface) !important;
+  border: 1px solid var(--rice-outline) !important;
+  transition: background-color 150ms ease, border-color 150ms ease !important;
+}
+
+#tabs-newtab-button:hover,
+#new-tab-button:hover {
+  background-color: var(--rice-surface-high) !important;
+  border-color: var(--rice-accent) !important;
+}
+
+/* ==========================================================================
+   2. URL Bar & Search Bar (Material Search Bar Pill)
+   ========================================================================== */
+
+#urlbar-container {
+  padding-block: 4px !important;
+}
+
+#urlbar {
+  --urlbar-height: 40px !important;
+  --urlbar-min-height: 40px !important;
+  border-radius: 9999px !important;
   background-color: transparent !important;
-  border-radius: 999px !important;
+  color: var(--rice-foreground) !important;
+  font-size: 13.5px !important;
+  color-scheme: dark !important;
 }
 
-#tabbrowser-tabs .tab-content[selected] .tab-label,
-#tabbrowser-tabs .tabbrowser-tab:is([selected], [visuallyselected]) .tab-label {
+#urlbar-background {
+  border-radius: 9999px !important;
+  background-color: var(--rice-surface) !important;
+  border: 1px solid var(--rice-outline) !important;
+  box-shadow: none !important;
+  transition: background-color 150ms ease, border-color 150ms ease, box-shadow 150ms ease !important;
+}
+
+#urlbar:is([focused="true"], [open="true"]) #urlbar-background {
+  border-color: var(--rice-accent) !important;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--rice-accent) 30%, transparent) !important;
+}
+
+#urlbar[open="true"] {
+  border-radius: 18px !important;
+}
+
+#urlbar[open="true"] #urlbar-background {
+  border-radius: 18px !important;
+  background-color: var(--rice-surface-high) !important;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45) !important;
+}
+
+#urlbar-input {
+  color: var(--rice-foreground) !important;
+  padding-inline: 8px !important;
+}
+
+#identity-box {
+  margin-inline-start: 4px !important;
+  border-radius: 9999px !important;
+}
+
+#identity-icon-box {
+  border-radius: 9999px !important;
+  padding-inline: 6px !important;
+}
+
+/* Urlbar Search Results View */
+.urlbarView {
+  background-color: transparent !important;
+  border: none !important;
+  padding: 6px !important;
+}
+
+.urlbarView-results {
+  padding-block: 4px !important;
+}
+
+.urlbarView-row {
+  border-radius: 12px !important;
+  margin-block: 2px !important;
+  padding: 6px 8px !important;
+  transition: background-color 120ms ease !important;
+}
+
+.urlbarView-row:is([selected], :hover) {
+  background-color: color-mix(in srgb, var(--rice-accent) 22%, var(--rice-surface-high)) !important;
+}
+
+.urlbarView-row-inner {
+  border-radius: 12px !important;
+}
+
+.urlbarView-title {
   color: var(--rice-foreground) !important;
   font-weight: 500 !important;
 }
 
-#navigator-toolbox #urlbar {
-  color-scheme: dark !important;
-  background-color: var(--rice-surface) !important;
+.urlbarView-url {
+  color: color-mix(in srgb, var(--rice-accent) 80%, white) !important;
+}
+
+.search-one-offs {
+  border-top: 1px solid var(--rice-outline) !important;
+  padding-block: 6px !important;
+}
+
+/* ==========================================================================
+   3. Toolbar Buttons (Material Round Icon Buttons)
+   ========================================================================== */
+
+toolbarbutton,
+.toolbarbutton-1 {
+  border-radius: 9999px !important;
   color: var(--rice-foreground) !important;
-  border-radius: 999px !important;
+  fill: var(--rice-foreground) !important;
+  transition: background-color 120ms cubic-bezier(0.2, 0, 0, 1) !important;
+  margin-inline: 2px !important;
+  padding: 6px !important;
 }
 
-#navigator-toolbox #urlbar[open] {
-  border-radius: 16px !important;
-  background-color: var(--rice-surface-high) !important;
+toolbarbutton:hover,
+.toolbarbutton-1:hover {
+  background-color: color-mix(in srgb, var(--rice-foreground) 12%, transparent) !important;
 }
 
-#urlbar-background {
-  background: var(--rice-surface) !important;
-  border: 1px solid var(--rice-outline) !important;
-  box-shadow: none !important;
+toolbarbutton:is(:active, [open="true"]),
+.toolbarbutton-1:is(:active, [open="true"]) {
+  background-color: color-mix(in srgb, var(--rice-accent) 25%, transparent) !important;
 }
 
-#urlbar[focused] #urlbar-background {
-  border-color: var(--rice-accent) !important;
-}
+/* ==========================================================================
+   4. Menus, Popups, Panels, Context Menus (Material Elevated Surfaces)
+   ========================================================================== */
 
-#navigator-toolbox #urlbar-input {
-  background-color: var(--rice-surface) !important;
-  color: var(--rice-foreground) !important;
-  outline: none !important;
-}
-
-#urlbar[open] #urlbar-background {
-  border-radius: 16px !important;
-  background: var(--rice-surface-high) !important;
-}
-
-.urlbarView-row-inner {
-  border-radius: 10px !important;
-}
-
-.urlbarView-row:is([selected], :hover) .urlbarView-row-inner {
-  background-color: var(--urlbarView-highlight-background) !important;
-  color: var(--rice-foreground) !important;
-}
-
-#navigator-toolbox :focus-visible, #sidebar-box :focus-visible {
-  outline: 2px solid var(--rice-accent) !important;
-  outline-offset: -2px !important;
-}
-
-/* Complete styling for context menus, popup menus and panels */
 menupopup,
 panel,
 panelview,
@@ -144,7 +339,6 @@ panelview,
   --arrowpanel-background: var(--rice-surface-high) !important;
   --arrowpanel-color: var(--rice-foreground) !important;
   --arrowpanel-border-color: var(--rice-outline) !important;
-  background: var(--rice-surface-high) !important;
   background-color: var(--rice-surface-high) !important;
   color: var(--rice-foreground) !important;
   border-color: var(--rice-outline) !important;
@@ -154,8 +348,9 @@ panelview,
 menupopup,
 panelview {
   border: 1px solid var(--rice-outline) !important;
-  border-radius: 12px !important;
-  padding: 4px !important;
+  border-radius: 16px !important;
+  padding: 6px !important;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45) !important;
 }
 
 menu,
@@ -163,8 +358,10 @@ menuitem,
 .subviewbutton {
   background: transparent !important;
   color: var(--rice-foreground) !important;
-  border-radius: 8px !important;
-  padding: 5px 8px !important;
+  border-radius: 10px !important;
+  padding: 6px 12px !important;
+  font-family: inherit !important;
+  transition: background-color 100ms ease !important;
 }
 
 menu:where([_moz-menuactive="true"]),
@@ -173,14 +370,13 @@ menu:hover,
 menuitem:hover,
 .subviewbutton:hover,
 .subviewbutton[selected="true"] {
-  background: color-mix(in srgb, var(--rice-accent) 24%, var(--rice-surface-high)) !important;
-  background-color: color-mix(in srgb, var(--rice-accent) 24%, var(--rice-surface-high)) !important;
+  background-color: color-mix(in srgb, var(--rice-accent) 22%, var(--rice-surface-high)) !important;
   color: var(--rice-foreground) !important;
 }
 
 menu:where([disabled="true"]),
 menuitem:where([disabled="true"]) {
-  color: color-mix(in srgb, var(--rice-foreground) 40%, transparent) !important;
+  color: color-mix(in srgb, var(--rice-foreground) 35%, transparent) !important;
   background: transparent !important;
 }
 
@@ -188,29 +384,34 @@ menuseparator,
 toolbarseparator {
   border-top: 1px solid color-mix(in srgb, var(--rice-outline) 40%, transparent) !important;
   border-bottom: none !important;
-  margin: 4px 6px !important;
+  margin: 6px 8px !important;
   background: transparent !important;
 }
+
+/* ==========================================================================
+   5. Autocomplete, Tooltips & Findbar
+   ========================================================================== */
 
 panel[type="autocomplete-richlistbox"],
 panel[type="autocomplete"],
 #PopupAutoComplete,
 .autocomplete-richlistbox {
-  background: var(--rice-surface-high) !important;
   background-color: var(--rice-surface-high) !important;
   color: var(--rice-foreground) !important;
   border: 1px solid var(--rice-outline) !important;
-  border-radius: 12px !important;
+  border-radius: 14px !important;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4) !important;
+  padding: 4px !important;
 }
 
 .autocomplete-richlistitem {
   color: var(--rice-foreground) !important;
-  border-radius: 8px !important;
+  border-radius: 10px !important;
+  padding: 6px 10px !important;
 }
 
-.autocomplete-richlistitem[selected],
-.autocomplete-richlistitem:hover {
-  background-color: color-mix(in srgb, var(--rice-accent) 24%, var(--rice-surface-high)) !important;
+.autocomplete-richlistitem:is([selected], :hover) {
+  background-color: color-mix(in srgb, var(--rice-accent) 22%, var(--rice-surface-high)) !important;
   color: var(--rice-foreground) !important;
 }
 
@@ -219,19 +420,28 @@ tooltip {
   color: var(--rice-foreground) !important;
   border: 1px solid var(--rice-outline) !important;
   border-radius: 8px !important;
-  padding: 4px 8px !important;
+  padding: 6px 10px !important;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35) !important;
 }
 
 findbar {
   background-color: var(--rice-surface) !important;
   color: var(--rice-foreground) !important;
   border-top: 1px solid var(--rice-outline) !important;
-  border-radius: 12px 12px 0 0 !important;
+  border-radius: 16px 16px 0 0 !important;
+  padding: 6px 14px !important;
 }
 
 findbar input {
   background-color: var(--rice-surface-high) !important;
   color: var(--rice-foreground) !important;
   border: 1px solid var(--rice-outline) !important;
-  border-radius: 999px !important;
+  border-radius: 9999px !important;
+  padding: 4px 10px !important;
+}
+
+/* Focus indicators */
+:focus-visible {
+  outline: 2px solid var(--rice-accent) !important;
+  outline-offset: -1px !important;
 }

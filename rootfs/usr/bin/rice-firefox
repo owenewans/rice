@@ -1,0 +1,31 @@
+#!/bin/sh
+set -eu
+
+state=${XDG_DATA_HOME:-$HOME/.local/share}/rice
+profile=$state/firefox-profile
+mkdir -p "$profile/chrome"
+
+# Always keep user stylesheets in sync with current system theme
+if [ -d /usr/share/rice/firefox/chrome ]; then
+    cp -f /usr/share/rice/firefox/chrome/*.css "$profile/chrome/" 2>/dev/null || :
+fi
+
+cat >"$profile/user.js" <<'USERJS'
+user_pref("toolkit.legacyUserProfileCustomizations.stylesheets", true);
+user_pref("browser.theme.toolbar-theme", 0);
+user_pref("browser.in-content.dark-mode", true);
+user_pref("layout.css.prefers-color-scheme.content-override", 0);
+user_pref("ui.systemUsesDarkTheme", 1);
+user_pref("widget.use-xdg-desktop-portal.file-picker", 1);
+user_pref("browser.aboutwelcome.enabled", false);
+user_pref("browser.startup.homepage_override.mstone", "ignore");
+user_pref("trailhead.firstrun.didSeeAboutWelcome", true);
+user_pref("browser.shell.checkDefaultBrowser", false);
+user_pref("browser.uiCustomization.state", "{\"placements\":{\"widget-overflow-fixed-list\":[],\"unified-extensions-area\":[],\"nav-bar\":[\"back-button\",\"forward-button\",\"stop-reload-button\",\"urlbar-container\",\"downloads-button\",\"unified-extensions-button\"],\"toolbar-menubar\":[\"menubar-items\"],\"TabsToolbar\":[\"tabbrowser-tabs\",\"new-tab-button\",\"alltabs-button\"],\"PersonalToolbar\":[\"personal-bookmarks\"]},\"seen\":[\"save-to-pocket-button\",\"developer-button\"],\"dirtyAreaCache\":[\"nav-bar\",\"TabsToolbar\",\"PersonalToolbar\"],\"currentVersion\":20,\"newElementCount\":4}");
+USERJS
+
+if [ ! -f "$profile/prefs.js" ]; then
+    cp "$profile/user.js" "$profile/prefs.js"
+fi
+
+exec /usr/bin/firefox --profile "$profile" "$@"

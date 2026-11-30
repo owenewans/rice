@@ -121,6 +121,10 @@ func applyTheme(root string) error {
 			return err
 		}
 	}
+	firefoxChrome := filepath.Join(root, "usr/share/rice/firefox/chrome")
+	if _, err := os.Stat(firefoxChrome); err == nil {
+		_ = replace(filepath.Join(firefoxChrome, "rice-palette.css"), fmt.Sprintf(":root {\n  --rice-background: %s;\n  --rice-foreground: %s;\n  --rice-accent: %s;\n  --rice-on-accent: %s;\n  --rice-surface: %s;\n  --rice-surface-high: %s;\n  --rice-outline: %s;\n}\n", color(bg), color(fg), color(accent), onAccent, color(surface), color(high), color(outline)))
+	}
 	floorpChrome := filepath.Join(root, "usr/share/rice/floorp/chrome")
 	if _, err := os.Stat(floorpChrome); err == nil {
 		_ = replace(filepath.Join(floorpChrome, "rice-palette.css"), fmt.Sprintf(":root {\n  --rice-background: %s;\n  --rice-foreground: %s;\n  --rice-accent: %s;\n  --rice-on-accent: %s;\n  --rice-surface: %s;\n  --rice-surface-high: %s;\n  --rice-outline: %s;\n}\n", color(bg), color(fg), color(accent), onAccent, color(surface), color(high), color(outline)))
