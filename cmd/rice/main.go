@@ -13,6 +13,20 @@ import (
 func main() {
 	root := "/"
 	args := os.Args[1:]
+	if len(args) == 1 && args[0] == "install" {
+		if err := installWizard(); err != nil {
+			fmt.Fprintln(os.Stderr, "rice:", err)
+			os.Exit(1)
+		}
+		return
+	}
+	if len(args) == 2 && args[0] == "install" && args[1] == "apply" {
+		if err := installApply(); err != nil {
+			fmt.Fprintln(os.Stderr, "rice:", err)
+			os.Exit(1)
+		}
+		return
+	}
 	if len(args) == 2 && args[0] == "install" && args[1] == "storage" {
 		if err := showStorage(); err != nil {
 			fmt.Fprintln(os.Stderr, "rice:", err)

@@ -17,21 +17,46 @@ type blockDevice struct {
 	PartType    string         `json:"parttype"`
 	Filesystem  string         `json:"fstype"`
 	FSVersion   string         `json:"fsver"`
+	Number      int            `json:"partn"`
+	PartUUID    string         `json:"partuuid"`
+	PartLabel   string         `json:"partlabel"`
+	TableUUID   string         `json:"ptuuid"`
+	DeviceID    string         `json:"maj:min"`
+	WWN         string         `json:"wwn"`
 	ReadOnly    bool           `json:"ro"`
 	Mountpoints []string       `json:"mountpoints"`
 	Children    []*blockDevice `json:"children"`
 }
 
 type installDisk struct {
-	Path   string `json:"path"`
-	Size   uint64 `json:"sizeBytes"`
-	Model  string `json:"model"`
-	Serial string `json:"serial"`
-	Reason string `json:"ineligibleReason,omitempty"`
+	Path      string `json:"path"`
+	Size      uint64 `json:"sizeBytes"`
+	Model     string `json:"model"`
+	Serial    string `json:"serial"`
+	DeviceID  string `json:"deviceId,omitempty"`
+	WWN       string `json:"wwn,omitempty"`
+	TableUUID string `json:"tableUuid,omitempty"`
+	Reason    string `json:"ineligibleReason,omitempty"`
+}
+
+type partitionInventory struct {
+	Path       string `json:"path"`
+	Size       uint64 `json:"sizeBytes"`
+	Filesystem string `json:"filesystem"`
+	FSVersion  string `json:"fsVersion"`
+	PartType   string `json:"partType"`
+	ReadOnly   bool   `json:"readOnly"`
+	InUse      bool   `json:"inUse"`
+}
+
+type diskInventory struct {
+	installDisk
+	PartitionTable string               `json:"partitionTable"`
+	Partitions     []partitionInventory `json:"partitions,omitempty"`
 }
 
 func listStorage() ([]*blockDevice, error) {
-	cmd := exec.Command("lsblk", "--json", "--bytes", "--tree", "--output", "PATH,TYPE,SIZE,MODEL,SERIAL,RO,MOUNTPOINTS,PTTYPE,PARTTYPE,FSTYPE,FSVER")
+	cmd := exec.Command("lsblk", "--json", "--bytes", "--tree", "--output", "PATH,TYPE,SIZE,MODEL,SERIAL,RO,MOUNTPOINTS,PTTYPE,PARTTYPE,FSTYPE,FSVER,PARTN,PARTUUID,PARTLABEL,PTUUID,MAJ:MIN,WWN")
 	cmd.Stderr = os.Stderr
 	raw, err := cmd.Output()
 	if err != nil {
@@ -51,18 +76,27 @@ func showStorage() error {
 	if err != nil {
 		return err
 	}
-	disks := make([]installDisk, 0, len(devices))
+	disks := make([]diskInventory, 0, len(devices))
 	for _, d := range devices {
 		if d == nil || d.Type != "disk" || d.Path == "" {
 			continue
 		}
-		disks = append(disks, diskSummary(d))
+		disk := diskInventory{installDisk: diskSummary(d), PartitionTable: d.Table}
+		for _, p := range d.Children {
+			if p != nil && p.Type == "part" {
+				disk.Partitions = append(disk.Partitions, partitionInventory{
+					Path: p.Path, Size: p.Size, Filesystem: p.Filesystem, FSVersion: p.FSVersion,
+					PartType: p.PartType, ReadOnly: p.ReadOnly, InUse: firstMount(p) != "" || len(p.Children) != 0,
+				})
+			}
+		}
+		disks = append(disks, disk)
 	}
 	return writeJSON(disks)
 }
 
 func diskSummary(d *blockDevice) installDisk {
-	disk := installDisk{Path: d.Path, Size: d.Size, Model: d.Model, Serial: d.Serial}
+	disk := installDisk{Path: d.Path, Size: d.Size, Model: d.Model, Serial: d.Serial, DeviceID: d.DeviceID, WWN: d.WWN, TableUUID: d.TableUUID}
 	switch {
 	case d.ReadOnly:
 		disk.Reason = "Disk is read-only"
@@ -71,6 +105,14 @@ func diskSummary(d *blockDevice) installDisk {
 	default:
 		if mount := firstMount(d); mount != "" {
 			disk.Reason = "Disk or one of its volumes is in use at " + mount
+		}
+		if disk.Reason == "" {
+			for _, child := range d.Children {
+				if child != nil && (child.Type != "part" || len(child.Children) != 0) {
+					disk.Reason = "Disk has an active stacked volume"
+					break
+				}
+			}
 		}
 	}
 	return disk

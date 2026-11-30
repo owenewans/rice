@@ -19,6 +19,7 @@ type storageOperation struct {
 	Mountpoint string `json:"mountpoint,omitempty"`
 	Filesystem string `json:"filesystem,omitempty"`
 	Action     string `json:"action"`
+	PartUUID   string `json:"partUuid,omitempty"`
 }
 
 type installPlan struct {
@@ -103,8 +104,8 @@ func planStorage(devices []*blockDevice, path string, erase bool, espPath, rootP
 	}
 	plan.Mode = "manual"
 	plan.Operations = []storageOperation{
-		{Device: esp.Path, Mountpoint: "/boot", Filesystem: "fat32", Action: "preserve"},
-		{Device: root.Path, Mountpoint: "/", Filesystem: "xfs", Action: "format"},
+		{Device: esp.Path, Mountpoint: "/boot", Filesystem: "fat32", Action: "preserve", PartUUID: esp.PartUUID},
+		{Device: root.Path, Mountpoint: "/", Filesystem: "xfs", Action: "format", PartUUID: root.PartUUID},
 	}
 	return plan, nil
 }

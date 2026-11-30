@@ -30,5 +30,6 @@ esac
 
 "$scripts/stage-root" "$root"
 "$scripts/stage-live" "$root"
+install -Dm644 "$efi" "$root/usr/share/rice/boot/BOOTX64.EFI"
 mksquashfs "$root" "$work/rootfs.img" -comp zstd -noappend -no-progress -one-file-system
 "$scripts/limine-iso" "$source_iso" "$efi" "$output" "$work/rootfs.img"
