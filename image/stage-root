@@ -31,4 +31,5 @@ if [ -f "$root/usr/share/icons/Bibata-Modern-Classic.tar.xz" ]; then
     fi
     rm -f "$root/usr/share/icons/Bibata-Modern-Classic.tar.xz"
 fi
+ln -sfn ../../sv/seatd "$root/etc/runit/runsvdir/default/seatd"
 "$work/rice" theme apply --root "$root"

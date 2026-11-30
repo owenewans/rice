@@ -17,6 +17,15 @@ if [ -z "${XDG_RUNTIME_DIR:-}" ]; then
     fi
 fi
 
+# Use seatd when available
+for _ in 1 2 3 4 5; do
+    if [ -S /run/seatd.sock ]; then
+        export LIBSEAT_BACKEND=seatd
+        break
+    fi
+    sleep 0.2
+done
+
 export XDG_CURRENT_DESKTOP=mango XDG_SESSION_DESKTOP=mango XDG_SESSION_TYPE=wayland
 export XCURSOR_THEME=Bibata-Modern-Classic XCURSOR_SIZE=24
 
@@ -41,9 +50,5 @@ exec dbus-run-session -- sh -c '
     wireplumber_pid=$!
     pipewire-pulse &
     pulse_pid=$!
-    if [ -x /usr/bin/seatd-launch ] && [ -u /usr/bin/seatd-launch ]; then
-        exec seatd-launch -- mango
-    else
-        exec mango
-    fi
+    exec mango
 '
