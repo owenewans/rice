@@ -1,0 +1,63 @@
+#!/bin/sh
+set -eu
+
+if [ "$#" -ne 2 ]; then
+    echo 'Usage: stage-apps ARTIX_TARGET_ROOT RELEASE_ARCHIVE_DIRECTORY' >&2
+    exit 2
+fi
+root=$(realpath -e "$1")
+archives=$(realpath -e "$2")
+if [ "$root" = / ] || [ ! -f "$root/etc/artix-release" ] || [ ! -d "$root/etc/runit/runsvdir" ]; then
+    echo 'A separate Artix runit target root is required' >&2
+    exit 1
+fi
+work=$(mktemp -d)
+trap 'rm -rf -- "$work"' EXIT
+trap 'exit 1' HUP INT TERM
+(
+    cd "$archives"
+    sha256sum -c <<'SUMS'
+3e3eeb235b64158ebd14c78113a4178bc9947b1a628238d74449327d69ecea9a  dms-full-amd64.tar.gz
+911dda0f8d6487e5fd19193c0738b6d7d505eb84e0ba44f50278ccf65cd41ff6  dfiles-linux-amd64.tar.gz
+7076851ea63a88cc1c44bf8b2619c5e247ab67b94d376f21a5a8b05c5cb207d5  dux-qt-base-0.4.75-qt6.12.1-x86_64.tar.zst
+08b0ac1f558dd40e9941ab7a8b6fd5136d8cc27f44e642f78876b10c52644073  floorp-linux-x86_64.tar.xz
+SUMS
+)
+tar -xzf "$archives/dms-full-amd64.tar.gz" -C "$work"
+tar -xzf "$archives/dfiles-linux-amd64.tar.gz" -C "$work"
+install -Dm755 "$work/bin/dms" "$root/usr/bin/dms"
+mkdir -p "$root/usr/share/quickshell/dms" "$root/opt"
+cp -a "$work/dms/." "$root/usr/share/quickshell/dms/"
+tar --no-same-owner -xaf "$archives/dux-qt-base-0.4.75-qt6.12.1-x86_64.tar.zst" -C "$root"
+tar --no-same-owner -xJf "$archives/floorp-linux-x86_64.tar.xz" -C "$root/opt"
+ln -sfn /opt/floorp/floorp "$root/usr/bin/floorp"
+install -Dm755 "$work/dfiles-linux-amd64" "$root/usr/bin/dfiles"
+
+files="$root/usr/share/dbus-1/services"
+portals="$root/usr/share/xdg-desktop-portal/portals"
+mkdir -p "$files" "$portals" "$root/usr/share/applications"
+cat >"$files/dev.duxlabs.files.FileManager1.service" <<'FILEMANAGER'
+[D-BUS Service]
+Name=org.freedesktop.FileManager1
+Exec=/usr/bin/dfiles run --hidden --dbus-activated
+FILEMANAGER
+cat >"$files/org.freedesktop.impl.portal.desktop.dfiles.service" <<'CHOOSER'
+[D-BUS Service]
+Name=org.freedesktop.impl.portal.desktop.dfiles
+Exec=/usr/bin/dfiles run --hidden --portal-activated
+CHOOSER
+cat >"$portals/dfiles.portal" <<'PORTAL'
+[portal]
+DBusName=org.freedesktop.impl.portal.desktop.dfiles
+Interfaces=org.freedesktop.impl.portal.FileChooser;
+PORTAL
+cat >"$root/usr/share/applications/dev.duxlabs.files.desktop" <<'DESKTOP'
+[Desktop Entry]
+Name=Files
+GenericName=File Manager
+Exec=dfiles open %U
+Icon=system-file-manager
+Type=Application
+Categories=System;FileTools;FileManager;
+MimeType=inode/directory;
+DESKTOP
