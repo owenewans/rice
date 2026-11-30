@@ -1,8 +1,8 @@
 #!/bin/sh
 set -eu
 
-if [ "$#" -ne 3 ] && [ "$#" -ne 4 ]; then
-    echo 'Usage: limine-iso ARTIX-LIVE.iso BOOTX64.EFI OUTPUT.iso [ROOTFS.img]' >&2
+if [ "$#" -ne 3 ] && [ "$#" -ne 6 ]; then
+    echo 'Usage: limine-iso ARTIX-LIVE.iso BOOTX64.EFI OUTPUT.iso [ROOTFS.img KERNEL LIVE-INITRAMFS.img]' >&2
     exit 2
 fi
 source_iso=$(realpath "$1")
@@ -49,6 +49,8 @@ mkfs.fat "$work/efi.img" >/dev/null
 mmd -i "$work/efi.img" ::/EFI ::/EFI/BOOT
 mcopy -i "$work/efi.img" "$limine_efi" ::/EFI/BOOT/BOOTX64.EFI
 rootfs=${4:-}
+kernel=${5:-}
+initramfs=${6:-}
 set --
 if [ -n "$rootfs" ]; then
     rootfs=$(realpath -e "$rootfs")
@@ -56,6 +58,14 @@ if [ -n "$rootfs" ]; then
     printf '%s  rootfs.img\n' "${hash%% *}" >"$work/rootfs.img.md5"
     set -- -map "$rootfs" /LiveOS/rootfs.img \
         -map "$work/rootfs.img.md5" /LiveOS/rootfs.img.md5
+    if [ -n "$initramfs" ]; then
+        set -- "$@" \
+            -map "$kernel" /boot/vmlinuz-x86_64 \
+            -map "$initramfs" /boot/initramfs-x86_64.img
+    elif ! cmp -s "$kernel" "$work/kernel"; then
+        echo 'Target kernel differs from the Artix ISO; supply a live initramfs for the target kernel' >&2
+        exit 1
+    fi
 fi
 # limine.conf lives on the ISO so boot(): resolves the volume containing the kernel.
 xorriso -indev "$source_iso" -outdev "$output_iso" \

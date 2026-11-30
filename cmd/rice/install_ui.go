@@ -77,7 +77,11 @@ func runInstallerPages() error {
 	if err != nil {
 		return err
 	}
-	out, err := installerDialog("--form", "--width=560", "--text=System and user account", "--field=Username", "", "--field=Password:H", "", "--field=Confirm password:H", "", "--field=Computer name", "artix", "--field=Time zone", "UTC", "--field=Console keymap", "us", "--field=Graphics driver:RO", "Mesa (Intel / AMD / Nouveau on supported NVIDIA)")
+	graphicsField, graphicsChoices := "--field=Graphics driver:RO", mesaLabel
+	if nvidiaAvailable(liveInstallRoot) {
+		graphicsField, graphicsChoices = "--field=Graphics driver:CB", mesaLabel+"!"+nvidiaLabel
+	}
+	out, err := installerDialog("--form", "--width=560", "--text=System and user account", "--field=Username", "", "--field=Password:H", "", "--field=Confirm password:H", "", "--field=Computer name", "artix", "--field=Time zone", "UTC", "--field=Console keymap", "us", graphicsField, graphicsChoices)
 	if err != nil {
 		return err
 	}
@@ -85,7 +89,7 @@ func runInstallerPages() error {
 	if len(fields) != 7 || fields[1] != fields[2] {
 		return fmt.Errorf("password entries differ or contain the unsupported character |")
 	}
-	o := installOptions{Username: fields[0], Password: fields[1], Hostname: fields[3], Timezone: fields[4], Keyboard: fields[5]}
+	o := installOptions{Username: fields[0], Password: fields[1], Hostname: fields[3], Timezone: fields[4], Keyboard: fields[5], NVIDIA: fields[6] == nvidiaLabel}
 	out, err = installerDialog("--form", "--width=530", "--text=Appearance and startup", "--field=Background", "#16121F", "--field=Foreground", "#EDE7F6", "--field=Accent", "#A78BFA", "--field=Automatically boot Artix:CHK", "TRUE", "--field=Automatically log in (no password at startup):CHK", "FALSE")
 	if err != nil {
 		return err
@@ -107,7 +111,7 @@ func runInstallerPages() error {
 	for _, op := range plan.Operations {
 		fmt.Fprintf(&review, "\n%s: %s %s %s %s", op.Action, op.Device, op.Partition, op.Filesystem, op.Mountpoint)
 	}
-	fmt.Fprintf(&review, "\n\nAccount: %s on %s\nTime zone: %s — Keyboard: %s\nGraphics: Mesa\nTheme: %s / %s / %s\nAutomatically boot Artix: %t\nAutomatically log in: %t", o.Username, o.Hostname, o.Timezone, o.Keyboard, o.Background, o.Foreground, o.Accent, o.AutomaticallyBoot, o.AutomaticallyLogin)
+	fmt.Fprintf(&review, "\n\nAccount: %s on %s\nTime zone: %s — Keyboard: %s\nGraphics: %s\nTheme: %s / %s / %s\nAutomatically boot Artix: %t\nAutomatically log in: %t", o.Username, o.Hostname, o.Timezone, o.Keyboard, graphicsLabel(o.NVIDIA), o.Background, o.Foreground, o.Accent, o.AutomaticallyBoot, o.AutomaticallyLogin)
 	if _, err := installerDialog("--image=dialog-warning", "--width=640", "--text="+escapeMarkup(review.String()), "--button=Cancel:1", "--button=Install Artix:0"); err != nil {
 		return err
 	}

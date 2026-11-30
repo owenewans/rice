@@ -18,6 +18,8 @@ type installRequest struct {
 	Options installOptions `json:"options"`
 }
 
+const liveInstallRoot = "/run/artix/sfs/rootfs"
+
 func installApply() error {
 	if os.Geteuid() != 0 {
 		return fmt.Errorf("installation requires administrator authorization")
@@ -40,7 +42,7 @@ func installApply() error {
 		return fmt.Errorf("an installation is already running")
 	}
 
-	const source = "/run/artix/sfs/rootfs"
+	const source = liveInstallRoot
 	if err := exec.Command("/usr/bin/mountpoint", "-q", source).Run(); err != nil {
 		return fmt.Errorf("boot the Rice live ISO before installing")
 	}
@@ -51,6 +53,9 @@ func installApply() error {
 		if info, err := os.Stat(filepath.Join(source, name)); err != nil || !info.Mode().IsRegular() || info.Size() == 0 {
 			return fmt.Errorf("live image is missing %s", name)
 		}
+	}
+	if req.Options.NVIDIA && !nvidiaAvailable(source) {
+		return fmt.Errorf("the offline NVIDIA driver does not support this system or kernel")
 	}
 	if info, err := os.Stat(filepath.Join(source, "usr/share/zoneinfo", req.Options.Timezone)); err != nil || info.IsDir() {
 		return fmt.Errorf("unknown time zone")
@@ -147,7 +152,11 @@ func installApply() error {
 	}
 	defer installCommand("", "umount", target)
 	fmt.Println("Copying the offline system…")
-	if err := installCommand("", "rsync", "-aHAX", "--numeric-ids", "--one-file-system", "--exclude=/home/artix/", source+"/", target+"/"); err != nil {
+	copyArgs := []string{"-aHAX", "--numeric-ids", "--one-file-system", "--exclude=/home/artix/"}
+	if !req.Options.NVIDIA {
+		copyArgs = append(copyArgs, "--exclude=/"+nvidiaDir+"/")
+	}
+	if err := installCommand("", "rsync", append(copyArgs, source+"/", target+"/")...); err != nil {
 		return err
 	}
 	kernel := filepath.Join(target, "boot/vmlinuz-linux")
@@ -184,6 +193,12 @@ func installApply() error {
 	fmt.Println("Configuring the account, theme and login…")
 	if err := configureInstalled(target, rootUUID, req.Options); err != nil {
 		return err
+	}
+	if req.Options.NVIDIA {
+		fmt.Println("Installing the offline NVIDIA driver…")
+		if err := installNVIDIA(target); err != nil {
+			return err
+		}
 	}
 	fmt.Println("Generating the installed initramfs…")
 	if err := installCommand("", "artix-chroot", target, "/usr/bin/mkinitcpio", "-P"); err != nil {

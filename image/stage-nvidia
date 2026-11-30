@@ -1,0 +1,42 @@
+#!/bin/sh
+set -eu
+
+if [ "$#" -ne 2 ]; then
+    echo 'Usage: stage-nvidia ARTIX_TARGET_ROOT PACKAGE_DIRECTORY' >&2
+    exit 2
+fi
+root=$(realpath -e "$1")
+[ "$root" != / ] && [ -f "$root/etc/artix-release" ]
+cd "$2"
+checksums='a72bb43a949414ef724cd3ecbe0e421aad5ebe1f56712e4d10c33bb4941d8104  nvidia-open-620.73.04-2-x86_64.pkg.tar.zst
+6d3c4ea3ff96020e8f0cf24888db2c60303db279ba70f617f74fa7aa4d9a36e5  nvidia-utils-620.73.04-1-x86_64.pkg.tar.zst
+fcc7b08d18514861fb63804f36b2eb4fe66dc47bf7d06d4f70a64164991778af  egl-wayland-4:1.1.24-1-x86_64.pkg.tar.zst
+5554c44942d765dec359625e8885f2412b2d95c1e6fbe198558c4115c2ac588c  egl-wayland2-1.0.2-1-x86_64.pkg.tar.zst
+67f2f9ec73ee476db11eb80dfd23b37aac67b1e88d1561b5eb2fd448c6e4640e  egl-gbm-1.1.4-1-x86_64.pkg.tar.zst
+cf06051834115b7e9067bf827aceca18b64372be7153adb29d14bee27bd45181  egl-x11-1.0.6-1-x86_64.pkg.tar.zst
+db76366e2a70cbf8396efdfdb34975b103dbc026306ad5fdfe66ed338d0bd7e3  eglexternalplatform-1.2.1-1-any.pkg.tar.zst'
+printf '%s\n' "$checksums" | sha256sum -c
+release=7.3.6-artix1-1
+cmp -s "$root/boot/vmlinuz-linux" "$root/usr/lib/modules/$release/vmlinuz" || {
+    echo 'The staged NVIDIA package does not match the Artix kernel' >&2
+    exit 1
+}
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+trap 'exit 1' HUP INT TERM
+for package in $(printf '%s\n' "$checksums" | awk '{print $2}'); do
+    install -m644 "$package" "$package.sig" "$work/"
+done
+tar -xOf nvidia-utils-620.73.04-1-x86_64.pkg.tar.zst usr/share/doc/nvidia/html/supportedchips.html >"$work/chips.html"
+awk '
+    /<h3>Current NVIDIA GPUs<\/h3>/ { current = 1 }
+    /<\/table>/ && current { exit }
+    current && /^<td>[[:xdigit:]]{4}( [[:xdigit:]]{4} [[:xdigit:]]{4})?<\/td>$/ {
+        gsub(/<\/?td>/, ""); print tolower($0)
+    }
+' "$work/chips.html" | sort -u >"$work/pci-ids"
+[ -s "$work/pci-ids" ]
+rm "$work/chips.html"
+printf '%s\n' "$release" >"$work/kernel-release"
+install -d "$root/usr/share/rice/nvidia"
+install -m644 "$work/"* "$root/usr/share/rice/nvidia/"

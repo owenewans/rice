@@ -13,6 +13,7 @@ type installOptions struct {
 	Username, Password, Hostname, Timezone, Keyboard string
 	Background, Foreground, Accent                   string
 	AutomaticallyBoot, AutomaticallyLogin            bool
+	NVIDIA                                           bool
 }
 
 var (
@@ -91,12 +92,28 @@ func configureInstalled(target, rootUUID string, o installOptions) error {
 	}
 	for name, value := range map[string]string{
 		"etc/hostname": o.Hostname + "\n", "etc/locale.conf": "LANG=en_US.UTF-8\n", "etc/vconsole.conf": "KEYMAP=" + o.Keyboard + "\n",
-		"etc/locale.gen": "en_US.UTF-8 UTF-8\n", "etc/doas.conf": "permit :wheel\n",
+		"etc/locale.gen": "en_US.UTF-8 UTF-8\n", "etc/doas.conf": "permit nopass :wheel\n",
 		"etc/rice/theme.conf": fmt.Sprintf("background=%s\nforeground=%s\naccent=%s\n", o.Background, o.Foreground, o.Accent),
 	} {
 		if err := write(name, value); err != nil {
 			return err
 		}
+	}
+	if err := inside("", "pacman", "-R", "--noconfirm", "sudo"); err != nil {
+		return err
+	}
+	sudo := filepath.Join(target, "usr/local/bin/sudo")
+	if err := os.MkdirAll(filepath.Dir(sudo), 0755); err != nil {
+		return err
+	}
+	if err := os.Symlink("/usr/bin/doas", sudo); err != nil {
+		return err
+	}
+	if err := installCommand("", "artix-chroot", target, "/usr/bin/pacman-key", "--init"); err != nil {
+		return err
+	}
+	if err := installCommand("", "artix-chroot", target, "/usr/bin/pacman-key", "--populate", "artix"); err != nil {
+		return err
 	}
 	if err := inside("", "locale-gen"); err != nil {
 		return err
