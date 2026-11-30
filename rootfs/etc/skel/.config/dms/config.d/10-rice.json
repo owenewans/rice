@@ -1,1 +1,9 @@
-{"currentThemeName":"custom","customThemeFile":"/usr/share/rice/theme/dms.json"}
+{
+  "currentThemeName": "custom",
+  "customThemeFile": "/usr/share/rice/theme/dms.json",
+  "fontFamily": "Roboto",
+  "monoFontFamily": "JetBrainsMono Nerd Font Mono",
+  "iconThemeDark": "Papirus-Dark",
+  "iconThemeLight": "Papirus",
+  "iconThemePerMode": true
+}
