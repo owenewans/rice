@@ -5,5 +5,9 @@
   "monoFontFamily": "JetBrainsMono Nerd Font Mono",
   "iconThemeDark": "Papirus-Dark",
   "iconThemeLight": "Papirus",
-  "iconThemePerMode": true
+  "iconThemePerMode": true,
+  "mangoLayoutRadiusOverride": 16,
+  "mangoLayoutBorderSize": 1,
+  "mangoLayoutGapsOverride": 8,
+  "mangoLayoutGapsOutOverride": 12
 }
