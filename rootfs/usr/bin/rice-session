@@ -41,5 +41,9 @@ exec dbus-run-session -- sh -c '
     wireplumber_pid=$!
     pipewire-pulse &
     pulse_pid=$!
-    mango
+    if [ -x /usr/bin/seatd-launch ] && [ -u /usr/bin/seatd-launch ]; then
+        exec seatd-launch -- mango
+    else
+        exec mango
+    fi
 '

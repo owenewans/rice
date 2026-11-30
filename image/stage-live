@@ -23,3 +23,15 @@ scripts=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 cp -a "$scripts/live/." "$root/"
 cp -a "$root/etc/skel/." "$root/home/artix/"
 chown -hR "$owner" "$root/home/artix"
+
+# Add live user to hardware access groups
+for grp in video input seat audio; do
+    if grep -q "^$grp:" "$root/etc/group"; then
+        if ! grep -q "^$grp:.*artix" "$root/etc/group"; then
+            sed -i -E "s/^($grp:.*:)(.*)/\1artix,\2/; s/,,/,/; s/,$//" "$root/etc/group"
+        fi
+    fi
+done
+
+# Ensure fallback seat helper is available
+chmod u+s "$root/usr/bin/seatd-launch" 2>/dev/null || :
