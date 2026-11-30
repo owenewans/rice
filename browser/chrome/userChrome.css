@@ -30,20 +30,30 @@
   border-radius: 999px !important;
 }
 
-#TabsToolbar .tabbrowser-tab:is([selected], [visuallyselected]) .tab-background {
+#tabbrowser-tabs .tab-background:is([selected], [visuallyselected]),
+#tabbrowser-tabs .tabbrowser-tab:is([selected], [visuallyselected]) .tab-background {
+  --tab-background-color-selected: color-mix(in srgb, var(--rice-accent) 42%, var(--rice-background)) !important;
   border-radius: 999px !important;
   opacity: 1 !important;
-  background: color-mix(in srgb, var(--rice-accent) 35%, var(--rice-background)) !important;
+  background: var(--tab-background-color-selected) !important;
   box-shadow: inset 0 0 0 1px var(--rice-accent) !important;
   transition: none !important;
 }
 
-#TabsToolbar .tabbrowser-tab:is([selected], [visuallyselected]) .tab-background::before,
-#TabsToolbar .tabbrowser-tab:is([selected], [visuallyselected]) .tab-background::after {
+#tabbrowser-tabs .tab-background:is([selected], [visuallyselected])::before,
+#tabbrowser-tabs .tab-background:is([selected], [visuallyselected])::after {
   content: none !important;
 }
 
-#TabsToolbar .tabbrowser-tab:is([selected], [visuallyselected]) .tab-label {
+#tabbrowser-tabs .tab-content[selected],
+#tabbrowser-tabs .tabbrowser-tab:is([selected], [visuallyselected]) .tab-content {
+  background-color: color-mix(in srgb, var(--rice-accent) 42%, var(--rice-background)) !important;
+  border-radius: 999px !important;
+  box-shadow: inset 0 0 0 1px var(--rice-accent) !important;
+}
+
+#tabbrowser-tabs .tab-content[selected] .tab-label,
+#tabbrowser-tabs .tabbrowser-tab:is([selected], [visuallyselected]) .tab-label {
   color: var(--rice-foreground) !important;
 }
 
