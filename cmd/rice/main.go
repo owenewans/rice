@@ -13,12 +13,19 @@ import (
 func main() {
 	root := "/"
 	args := os.Args[1:]
+	if len(args) == 2 && args[0] == "install" && args[1] == "storage" {
+		if err := showStorage(); err != nil {
+			fmt.Fprintln(os.Stderr, "rice:", err)
+			os.Exit(1)
+		}
+		return
+	}
 	if len(args) == 4 && args[2] == "--root" && filepath.IsAbs(args[3]) {
 		root = args[3]
 		args = args[:2]
 	}
 	if len(args) != 2 || args[0] != "theme" || args[1] != "apply" {
-		fmt.Fprintln(os.Stderr, "usage: rice theme apply [--root /path]")
+		fmt.Fprintln(os.Stderr, "usage: rice theme apply [--root /path] | rice install storage")
 		os.Exit(2)
 	}
 	if err := applyTheme(root); err != nil {
