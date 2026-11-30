@@ -23,8 +23,12 @@ var (
 	colorPattern   = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
 )
 
+func validInstallUsername(name string) bool {
+	return accountPattern.MatchString(name) && name != "root" && name != "artix"
+}
+
 func validateInstallOptions(o installOptions) error {
-	if !accountPattern.MatchString(o.Username) || o.Username == "root" || o.Username == "artix" {
+	if !validInstallUsername(o.Username) {
 		return fmt.Errorf("choose a valid username other than root or artix")
 	}
 	if len(o.Password) < 8 || len(o.Password) > 256 || strings.ContainsAny(o.Password, "\r\n\x00") {
@@ -64,7 +68,7 @@ func configureInstalled(target, rootUUID string, o installOptions) error {
 	if err := inside("", "userdel", "-rf", "artix"); err != nil {
 		return err
 	}
-	if err := inside("", "useradd", "-m", "-G", "wheel", "-s", "/usr/bin/fish", o.Username); err != nil {
+	if err := inside("", "useradd", "-m", "-G", "wheel,seat", "-s", "/usr/bin/fish", o.Username); err != nil {
 		return err
 	}
 	if err := inside(o.Username+":"+o.Password+"\n", "chpasswd"); err != nil {

@@ -20,7 +20,8 @@ if [ -z "$owner" ] || [ ! -d "$root/home/artix" ] || [ -L "$root/home/artix" ]; 
     exit 1
 fi
 scripts=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
-cp -a "$scripts/live/." "$root/"
+cp -a --no-preserve=ownership "$scripts/live/." "$root/"
+install -o 0 -g 0 -m 0644 "$scripts/live/etc/doas.conf" "$root/etc/doas.conf"
 cp -a "$root/etc/skel/." "$root/home/artix/"
 chown -hR "$owner" "$root/home/artix"
 
@@ -36,6 +37,3 @@ done
 # Ensure POSIX shared memory directory exists
 mkdir -p "$root/dev/shm"
 chmod 1777 "$root/dev/shm"
-
-# Ensure fallback seat helper is available
-chmod u+s "$root/usr/bin/seatd-launch" 2>/dev/null || :

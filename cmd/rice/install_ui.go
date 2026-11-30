@@ -113,18 +113,18 @@ func runInstallerTUI() error {
 	}
 
 	fmt.Println("\n\033[1mUser account & system settings:\033[0m")
-	username := promptInput(reader, "Username [artix]", "artix")
+	username := promptInput(reader, "Username [user]", "user")
 	for {
-		if accountPattern.MatchString(username) && username != "root" {
+		if validInstallUsername(username) {
 			break
 		}
-		fmt.Println("Username must start with a letter and contain only lowercase letters, digits, and underscores.")
-		username = promptInput(reader, "Username [artix]", "artix")
+		fmt.Println("Choose a lowercase username other than root or artix.")
+		username = promptInput(reader, "Username [user]", "user")
 	}
 
 	var password string
 	for {
-		p1, err := promptPassword("Password: ")
+		p1, err := promptPassword(reader, "Password: ")
 		if err != nil {
 			return err
 		}
@@ -132,7 +132,7 @@ func runInstallerTUI() error {
 			fmt.Println("Password must be between 8 and 256 characters.")
 			continue
 		}
-		p2, err := promptPassword("Confirm password: ")
+		p2, err := promptPassword(reader, "Confirm password: ")
 		if err != nil {
 			return err
 		}
@@ -239,19 +239,28 @@ func promptInput(reader *bufio.Reader, prompt, defaultVal string) string {
 	return val
 }
 
-func promptPassword(prompt string) (string, error) {
-	fmt.Print(prompt)
-	_ = exec.Command("stty", "-echo").Run()
+func promptPassword(reader *bufio.Reader, prompt string) (password string, err error) {
+	stty := func(arg string) *exec.Cmd {
+		cmd := exec.Command("/usr/bin/stty", arg)
+		cmd.Stdin = os.Stdin
+		return cmd
+	}
+	state, err := stty("-g").Output()
+	if err != nil {
+		return "", fmt.Errorf("password entry requires a terminal: %w", err)
+	}
+	if err := stty("-echo").Run(); err != nil {
+		return "", fmt.Errorf("disable password echo: %w", err)
+	}
 	defer func() {
-		_ = exec.Command("stty", "echo").Run()
+		if restoreErr := stty(strings.TrimSpace(string(state))).Run(); restoreErr != nil && err == nil {
+			err = fmt.Errorf("restore terminal settings: %w", restoreErr)
+		}
 		fmt.Println()
 	}()
-	reader := bufio.NewReader(os.Stdin)
+	fmt.Print(prompt)
 	line, err := reader.ReadString('\n')
-	if err != nil && len(line) == 0 {
-		return "", err
-	}
-	return strings.TrimRight(line, "\r\n"), nil
+	return strings.TrimRight(line, "\r\n"), err
 }
 
 func executeInstallerTUI(req installRequest) error {

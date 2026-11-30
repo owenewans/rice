@@ -36,8 +36,24 @@ esac
     exit 1
 }
 
+for name in . etc usr usr/bin usr/bin/doas; do
+    if [ "$(stat -Lc '%u' "$root/$name")" != 0 ]; then
+        echo "Target /$name must be owned by root; prepare the rootfs preserving numeric ownership" >&2
+        exit 1
+    fi
+done
+if [ ! -x "$root/usr/bin/doas" ] || [ ! -u "$root/usr/bin/doas" ]; then
+    echo 'Target /usr/bin/doas must be a setuid root executable' >&2
+    exit 1
+fi
+
 "$scripts/stage-root" "$root"
 "$scripts/stage-live" "$root"
+chroot "$root" /usr/bin/env LC_ALL=C.UTF-8 /usr/bin/foot --check-config -c /home/artix/.config/foot/foot.ini
+if ! chroot --userspec=artix:artix "$root" /usr/bin/doas -C /etc/doas.conf /usr/bin/rice install apply | grep -qx 'permit nopass'; then
+    echo 'The live user must be allowed to run rice install apply without a password' >&2
+    exit 1
+fi
 install -Dm644 "$efi" "$root/usr/share/rice/boot/BOOTX64.EFI"
 mksquashfs "$root" "$work/rootfs.img" -comp zstd -noappend -no-progress -one-file-system
 "$scripts/limine-iso" "$source_iso" "$efi" "$output" "$work/rootfs.img" "$root/boot/vmlinuz-linux" "$live_initramfs"
