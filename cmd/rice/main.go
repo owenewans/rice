@@ -111,6 +111,7 @@ func applyTheme(root string) error {
 		"dms.json":         string(dms) + "\n",
 		"mango.conf":       fmt.Sprintf("focus_color=0x%06xff\nborder_color=0x%06xff\n", accent, outline),
 		"foot.ini":         fmt.Sprintf("[colors-dark]\nbackground=%06x\nforeground=%06x\nselection-background=%06x\nselection-foreground=%s\n", bg, fg, accent, onAccent[1:]),
+		"starship.toml":    fmt.Sprintf(starshipTheme, color(accent), color(fg)),
 		"ly-vt-palette":    fmt.Sprintf("\x1b]P0%06x\x1b]P5%06x\x1b]P7%06x", bg, accent, fg),
 		"rice-palette.css": fmt.Sprintf(":root {\n  --rice-background: %s;\n  --rice-foreground: %s;\n  --rice-accent: %s;\n  --rice-on-accent: %s;\n  --rice-surface: %s;\n  --rice-surface-high: %s;\n  --rice-outline: %s;\n}\n", color(bg), color(fg), color(accent), onAccent, color(surface), color(high), color(outline)),
 		"installer.css":    fmt.Sprintf("@define-color rice_bg %s;\n@define-color rice_fg %s;\n@define-color rice_accent %s;\n@define-color rice_on_accent %s;\n@define-color rice_surface %s;\n@define-color rice_high %s;\n@define-color rice_outline %s;\n", color(bg), color(fg), color(accent), onAccent, color(surface), color(high), color(outline)),
