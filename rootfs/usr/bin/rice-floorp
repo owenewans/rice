@@ -13,7 +13,7 @@ if [ ! -d "$profile" ]; then
     cp /usr/share/rice/floorp/chrome/*.css "$seed/chrome/"
     cat >"$seed/prefs.js" <<'PREFS'
 user_pref("toolkit.legacyUserProfileCustomizations.stylesheets", true);
-user_pref("floorp.design.configs", "{\"globalConfigs\":{\"userInterface\":\"fluerial\"}}");
+user_pref("floorp.design.configs", "{\"globalConfigs\":{\"userInterface\":\"fluerial\"},\"uiCustomization\":{\"disableFloorpStart\":false}}");
 user_pref("widget.use-xdg-desktop-portal.file-picker", 1);
 PREFS
     mv -nT -- "$seed" "$profile"
