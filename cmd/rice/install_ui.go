@@ -21,7 +21,7 @@ func installWizard() error {
 		return nil
 	}
 	if err != nil {
-		_, _ = installerDialog("--error", "--text="+escapeMarkup(err.Error()))
+		_, _ = installerDialog("--image=dialog-error", "--text="+escapeMarkup(err.Error()), "--button=Close:0")
 	}
 	return err
 }
@@ -108,7 +108,7 @@ func runInstallerPages() error {
 		fmt.Fprintf(&review, "\n%s: %s %s %s %s", op.Action, op.Device, op.Partition, op.Filesystem, op.Mountpoint)
 	}
 	fmt.Fprintf(&review, "\n\nAccount: %s on %s\nTime zone: %s — Keyboard: %s\nGraphics: Mesa\nTheme: %s / %s / %s\nAutomatically boot Artix: %t\nAutomatically log in: %t", o.Username, o.Hostname, o.Timezone, o.Keyboard, o.Background, o.Foreground, o.Accent, o.AutomaticallyBoot, o.AutomaticallyLogin)
-	if _, err := installerDialog("--question", "--width=760", "--text="+escapeMarkup(review.String()), "--button=Cancel:1", "--button=Install Artix:0"); err != nil {
+	if _, err := installerDialog("--image=dialog-warning", "--width=640", "--text="+escapeMarkup(review.String()), "--button=Cancel:1", "--button=Install Artix:0"); err != nil {
 		return err
 	}
 	return executeInstaller(installRequest{Plan: plan, Options: o})
@@ -129,7 +129,7 @@ func chooseInstallPartition(prompt string, parts []*blockDevice, keep func(*bloc
 }
 
 func installerDialog(args ...string) (string, error) {
-	cmd := exec.Command("yad", append([]string{"--title=Install Artix", "--window-icon=system-software-install", "--center"}, args...)...)
+	cmd := installerCommand(args...)
 	out, err := cmd.Output()
 	if err != nil {
 		var exit *exec.ExitError
@@ -141,6 +141,12 @@ func installerDialog(args ...string) (string, error) {
 	return strings.TrimRight(string(out), "\r\n"), nil
 }
 
+func installerCommand(args ...string) *exec.Cmd {
+	cmd := exec.Command("yad", append([]string{"--title=Install Artix", "--window-icon=system-software-install", "--center", "--css=/usr/share/rice/installer/material.css"}, args...)...)
+	cmd.Env = append(os.Environ(), "GTK_THEME=Adwaita:dark")
+	return cmd
+}
+
 func escapeMarkup(s string) string {
 	return strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;").Replace(s)
 }
@@ -150,29 +156,28 @@ func executeInstaller(req installRequest) error {
 	if err != nil {
 		return err
 	}
-	cmd := exec.Command("pkexec", "/usr/bin/rice", "install", "apply")
+	cmd := exec.Command("/usr/bin/doas", "-n", "/usr/bin/rice", "install", "apply")
 	cmd.Stdin = bytes.NewReader(data)
 	pipe, err := cmd.StdoutPipe()
 	if err != nil {
 		return err
 	}
 	cmd.Stderr = cmd.Stdout
-	if err := cmd.Start(); err != nil {
-		return err
-	}
 	var log bytes.Buffer
-	progress := exec.Command("yad", "--title=Installing Artix", "--center", "--width=820", "--height=500", "--text-info", "--tail", "--no-buttons", "--no-escape", "--fixed")
+	progress := installerCommand("--title=Installing Artix", "--width=820", "--height=500", "--text-info", "--tail", "--no-buttons", "--no-escape", "--fixed")
 	// Keep a pipe to the text window but continue logging if the user closes it.
 	viewer, viewerErr := progress.StdinPipe()
 	if viewerErr != nil {
-		_ = cmd.Process.Kill()
-		_ = cmd.Wait()
 		return viewerErr
 	}
 	if err := progress.Start(); err != nil {
 		_ = viewer.Close()
-		_ = cmd.Process.Kill()
-		_ = cmd.Wait()
+		return err
+	}
+	if err := cmd.Start(); err != nil {
+		_ = viewer.Close()
+		_ = progress.Process.Kill()
+		_ = progress.Wait()
 		return err
 	}
 	buf := make([]byte, 4096)
@@ -193,6 +198,6 @@ func executeInstaller(req installRequest) error {
 	if err != nil {
 		return fmt.Errorf("installation failed: %w\n\n%s", err, log.String())
 	}
-	_, err = installerDialog("--info", "--text=Installation complete. Restart and remove the live USB.")
+	_, err = installerDialog("--image=dialog-information", "--text=Installation complete. Restart and remove the live USB.", "--button=Close:0")
 	return err
 }
