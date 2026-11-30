@@ -13,6 +13,8 @@
   --toolbar-field-focus-background-color: var(--rice-surface-high) !important;
   --toolbar-field-color: var(--rice-foreground) !important;
   --toolbar-field-focus-color: var(--rice-foreground) !important;
+  --urlbarView-highlight-background: color-mix(in srgb, var(--rice-accent) 23%, var(--rice-surface-high)) !important;
+  --urlbarView-highlight-color: var(--rice-foreground) !important;
 }
 
 #navigator-toolbox, #sidebar-box, panel {
@@ -28,26 +30,21 @@
   border-radius: 999px !important;
 }
 
-#TabsToolbar .tabbrowser-tab[visuallyselected] .tab-background {
+#TabsToolbar .tabbrowser-tab:is([selected], [visuallyselected]) .tab-background {
   border-radius: 999px !important;
   opacity: 1 !important;
-  background: var(--rice-accent) !important;
-  box-shadow: none !important;
+  background: color-mix(in srgb, var(--rice-accent) 35%, var(--rice-background)) !important;
+  box-shadow: inset 0 0 0 1px var(--rice-accent) !important;
+  transition: none !important;
 }
 
-#TabsToolbar .tabbrowser-tab[visuallyselected] .tab-background::before,
-#TabsToolbar .tabbrowser-tab[visuallyselected] .tab-background::after {
-  box-shadow: none !important;
+#TabsToolbar .tabbrowser-tab:is([selected], [visuallyselected]) .tab-background::before,
+#TabsToolbar .tabbrowser-tab:is([selected], [visuallyselected]) .tab-background::after {
+  content: none !important;
 }
 
-#TabsToolbar #tabbrowser-tabs .tabbrowser-tab:is([selected], [visuallyselected]) {
-  background-color: var(--rice-accent) !important;
-  border-radius: 999px !important;
-  color: var(--rice-on-accent) !important;
-}
-
-#TabsToolbar #tabbrowser-tabs .tabbrowser-tab:is([selected], [visuallyselected]) .tab-content {
-  color: var(--rice-on-accent) !important;
+#TabsToolbar .tabbrowser-tab:is([selected], [visuallyselected]) .tab-label {
+  color: var(--rice-foreground) !important;
 }
 
 #navigator-toolbox #urlbar {
@@ -85,6 +82,11 @@
 
 .urlbarView-row-inner {
   border-radius: 12px !important;
+}
+
+.urlbarView-row:is([selected], :hover) .urlbarView-row-inner {
+  background-color: var(--urlbarView-highlight-background) !important;
+  color: var(--rice-foreground) !important;
 }
 
 #navigator-toolbox :focus-visible, #sidebar-box :focus-visible {
