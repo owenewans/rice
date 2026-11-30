@@ -1,0 +1,6 @@
+[Desktop Entry]
+Name=Rice (Mango)
+Comment=Mango Wayland session with Dux Shell
+Exec=/usr/bin/rice-session
+Type=Application
+DesktopNames=mango

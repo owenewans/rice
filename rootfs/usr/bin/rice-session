@@ -1,0 +1,4 @@
+#!/bin/sh
+set -eu
+export XDG_CURRENT_DESKTOP=mango XDG_SESSION_DESKTOP=mango XDG_SESSION_TYPE=wayland
+exec dbus-run-session -- mango

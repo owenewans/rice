@@ -1,0 +1,79 @@
+@import url("rice-palette.css");
+
+:root {
+  --toolbar-bgcolor: var(--rice-background) !important;
+  --toolbar-color: var(--rice-foreground) !important;
+  --toolbarbutton-border-radius: 999px !important;
+  --toolbarbutton-hover-background: color-mix(in srgb, var(--rice-foreground) 10%, transparent) !important;
+  --arrowpanel-background: var(--rice-surface-high) !important;
+  --arrowpanel-color: var(--rice-foreground) !important;
+  --arrowpanel-border-radius: 20px !important;
+  --toolbar-field-background-color: var(--rice-surface) !important;
+  --toolbar-field-focus-background-color: var(--rice-surface-high) !important;
+  --toolbar-field-color: var(--rice-foreground) !important;
+  --toolbar-field-focus-color: var(--rice-foreground) !important;
+}
+
+#navigator-toolbox, #sidebar-box, panel {
+  font-family: Roboto, sans-serif !important;
+}
+
+#TabsToolbar, #sidebar-box {
+  background-color: var(--rice-background) !important;
+  color: var(--rice-foreground) !important;
+}
+
+.tab-background, #urlbar-background {
+  border-radius: 999px !important;
+}
+
+.tabbrowser-tab[selected] .tab-background {
+  background: var(--rice-accent) !important;
+  box-shadow: none !important;
+}
+
+.tabbrowser-tab[selected] .tab-content {
+  color: var(--rice-on-accent) !important;
+}
+
+#navigator-toolbox #urlbar {
+  color-scheme: dark !important;
+  background-color: var(--rice-surface) !important;
+  color: var(--rice-foreground) !important;
+  border-radius: 999px !important;
+}
+
+#navigator-toolbox #urlbar[open] {
+  border-radius: 20px !important;
+  background-color: var(--rice-surface-high) !important;
+}
+
+#urlbar-background {
+  background: var(--rice-surface) !important;
+  border: 1px solid var(--rice-outline) !important;
+  box-shadow: none !important;
+}
+
+#urlbar[focused] #urlbar-background {
+  border-color: var(--rice-accent) !important;
+}
+
+#navigator-toolbox #urlbar-input {
+  background-color: var(--rice-surface) !important;
+  color: var(--rice-foreground) !important;
+  outline: none !important;
+}
+
+#urlbar[open] #urlbar-background {
+  border-radius: 20px !important;
+  background: var(--rice-surface-high) !important;
+}
+
+.urlbarView-row-inner {
+  border-radius: 12px !important;
+}
+
+#navigator-toolbox :focus-visible, #sidebar-box :focus-visible {
+  outline: 2px solid var(--rice-accent) !important;
+  outline-offset: -2px !important;
+}
