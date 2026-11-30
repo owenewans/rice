@@ -1,0 +1,12 @@
+#!/bin/sh
+set -eu
+
+[ -c /dev/tty1 ] || exit 0
+umask 077
+mkdir -p /run/rice
+printf '35\n' >/run/rice/progress
+/usr/bin/mouth --redirect-console || :
+(
+    /usr/bin/mouth /usr/share/rice/boot-logo /run/rice/progress --keep-screen
+    rm -f /run/rice/progress
+) </dev/null >/dev/tty1 2>&1 &

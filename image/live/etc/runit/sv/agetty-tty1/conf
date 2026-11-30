@@ -1,3 +1,13 @@
+if [ -f /run/rice/progress ]; then
+    printf '100\n' >/run/rice/progress.done
+    mv -f /run/rice/progress.done /run/rice/progress
+    for attempt in 1 2 3 4 5; do
+        [ ! -f /run/rice/progress ] && break
+        sleep .1
+    done
+    /usr/bin/mouth --restore-console || :
+fi
+
 GETTY_ARGS='--noclear --autologin artix'
 BAUD_RATE=38400
 TERM_NAME=linux
