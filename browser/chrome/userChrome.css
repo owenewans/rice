@@ -1,4 +1,5 @@
 @import url("rice-palette.css");
+@import url("file:///usr/share/rice/theme/rice-palette.css");
 
 :root {
   --toolbar-bgcolor: var(--rice-background) !important;
