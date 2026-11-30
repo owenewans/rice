@@ -17,6 +17,17 @@ if [ -z "${XDG_RUNTIME_DIR:-}" ]; then
     fi
 fi
 
+# Ensure POSIX shared memory is mounted and writable
+if [ ! -d /dev/shm ]; then
+    /usr/bin/doas -n mkdir -p /dev/shm 2>/dev/null || :
+fi
+if ! mountpoint -q /dev/shm 2>/dev/null; then
+    /usr/bin/doas -n mount -t tmpfs -o rw,nosuid,nodev,mode=1777 tmpfs /dev/shm 2>/dev/null || :
+fi
+if [ ! -w /dev/shm ]; then
+    /usr/bin/doas -n chmod 1777 /dev/shm 2>/dev/null || :
+fi
+
 # Use seatd when available
 for _ in 1 2 3 4 5; do
     if [ -S /run/seatd.sock ]; then

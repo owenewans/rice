@@ -33,5 +33,9 @@ for grp in video input seat audio; do
     fi
 done
 
+# Ensure POSIX shared memory directory exists
+mkdir -p "$root/dev/shm"
+chmod 1777 "$root/dev/shm"
+
 # Ensure fallback seat helper is available
 chmod u+s "$root/usr/bin/seatd-launch" 2>/dev/null || :

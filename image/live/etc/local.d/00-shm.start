@@ -1,0 +1,4 @@
+#!/bin/sh
+mkdir -p /dev/shm
+mountpoint -q /dev/shm || mount -t tmpfs -o rw,nosuid,nodev,mode=1777 tmpfs /dev/shm
+chmod 1777 /dev/shm
