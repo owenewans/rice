@@ -1,0 +1,59 @@
+#!/bin/sh
+set -eu
+
+if [ "$#" -ne 3 ]; then
+    echo 'Usage: limine-iso ARTIX-LIVE.iso BOOTX64.EFI OUTPUT.iso' >&2
+    exit 2
+fi
+source_iso=$(realpath "$1")
+limine_efi=$(realpath "$2")
+output_iso=$(realpath -m "$3")
+[ ! -e "$output_iso" ] || { echo 'Output file already exists' >&2; exit 1; }
+work=$(mktemp -d)
+trap 'rm -rf -- "$work"' EXIT
+trap 'exit 1' HUP INT TERM
+
+# Preserve the source ISO label: the stock initramfs locates LiveOS by label.
+xorriso -osirrox on -indev "$source_iso" -pvd_info \
+    -extract /boot/vmlinuz-x86_64 "$work/kernel" \
+    -extract /boot/initramfs-x86_64.img "$work/initramfs" \
+    -extract /boot/intel-ucode.img "$work/intel" \
+    -extract /boot/amd-ucode.img "$work/amd" >"$work/pvd"
+label=$(awk '/^Volume Id +:/ {print $4}' "$work/pvd")
+case "$label" in
+    ARTIX_*) ;;
+    *) echo 'Could not identify Artix ISO volume label' >&2; exit 1 ;;
+esac
+case "$label" in *[!A-Z0-9_]*) exit 1 ;; esac
+
+cat >"$work/limine.conf" <<CONFIG
+timeout: 3
+default_entry: 1
+interface_branding: Artix
+interface_branding_color: A78BFA
+term_background: FF16121F
+term_foreground: EDE7F6
+terse: yes
+
+/Artix
+    protocol: linux
+    path: boot():/boot/vmlinuz-x86_64
+    module_path: boot():/boot/intel-ucode.img
+    module_path: boot():/boot/amd-ucode.img
+    module_path: boot():/boot/initramfs-x86_64.img
+    cmdline: label=$label lang=en_US keytable=us tz=UTC
+CONFIG
+
+truncate -s 16M "$work/efi.img"
+mkfs.fat "$work/efi.img" >/dev/null
+mmd -i "$work/efi.img" ::/EFI ::/EFI/BOOT
+mcopy -i "$work/efi.img" "$limine_efi" ::/EFI/BOOT/BOOTX64.EFI
+# limine.conf lives on the ISO so boot(): resolves the volume containing the kernel.
+xorriso -indev "$source_iso" -outdev "$output_iso" \
+    -boot_image any discard \
+    -map "$work/limine.conf" /limine.conf \
+    -map "$work/efi.img" /boot/efi.img \
+    -append_partition 2 0xef "$work/efi.img" \
+    -boot_image any appended_part_as=gpt \
+    -boot_image any efi_path=/boot/efi.img \
+    -volid "$label" -commit -end
