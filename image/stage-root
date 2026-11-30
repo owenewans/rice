@@ -23,5 +23,10 @@ cp -a "$repo/rootfs/." "$root/"
 install -Dm755 "$work/rice" "$root/usr/bin/rice"
 install -Dm755 "$work/mouth" "$root/usr/bin/mouth"
 install -Dm644 "$repo/browser/chrome/userChrome.css" "$root/usr/share/rice/floorp/chrome/userChrome.css"
+install -Dm644 "$repo/browser/chrome/userContent.css" "$root/usr/share/rice/floorp/chrome/userContent.css"
 install -Dm644 "$repo/browser/chrome/rice-palette.css" "$root/usr/share/rice/floorp/chrome/rice-palette.css"
+if [ -f "$root/usr/share/icons/Bibata-Modern-Classic.tar.xz" ]; then
+    tar -xJf "$root/usr/share/icons/Bibata-Modern-Classic.tar.xz" -C "$root/usr/share/icons/"
+    rm -f "$root/usr/share/icons/Bibata-Modern-Classic.tar.xz"
+fi
 "$work/rice" theme apply --root "$root"

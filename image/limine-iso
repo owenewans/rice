@@ -29,13 +29,16 @@ case "$label" in *[!A-Z0-9_]*) exit 1 ;; esac
 cat >"$work/limine.conf" <<CONFIG
 timeout: 3
 default_entry: 1
-interface_branding: Artix
+interface_branding: Artix Linux
 interface_branding_color: A78BFA
 term_background: FF16121F
 term_foreground: EDE7F6
+interface_help_hidden: yes
+editor_enabled: no
+term_margin: 32
+term_margin_gradient: 4
 terse: yes
-
-/Artix
+CONFIG
     protocol: linux
     path: boot():/boot/vmlinuz-x86_64
     module_path: boot():/boot/intel-ucode.img

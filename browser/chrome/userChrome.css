@@ -8,22 +8,39 @@
   --toolbarbutton-hover-background: color-mix(in srgb, var(--rice-foreground) 10%, transparent) !important;
   --arrowpanel-background: var(--rice-surface-high) !important;
   --arrowpanel-color: var(--rice-foreground) !important;
-  --arrowpanel-border-radius: 20px !important;
+  --arrowpanel-border-radius: 16px !important;
   --toolbar-field-background-color: var(--rice-surface) !important;
   --toolbar-field-focus-background-color: var(--rice-surface-high) !important;
   --toolbar-field-color: var(--rice-foreground) !important;
   --toolbar-field-focus-color: var(--rice-foreground) !important;
   --urlbarView-highlight-background: color-mix(in srgb, var(--rice-accent) 23%, var(--rice-surface-high)) !important;
   --urlbarView-highlight-color: var(--rice-foreground) !important;
+  color-scheme: dark !important;
 }
 
-#navigator-toolbox, #sidebar-box, panel {
-  font-family: Roboto, sans-serif !important;
+#navigator-toolbox, #sidebar-box, panel, menupopup {
+  font-family: Roboto, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif !important;
 }
 
 #navigator-toolbox :is(#TabsToolbar, #nav-bar, #PersonalToolbar), #sidebar-box {
   background-color: var(--rice-background) !important;
   color: var(--rice-foreground) !important;
+}
+
+/* Remove useless clutter buttons */
+#firefox-view-button,
+#wrapper-firefox-view-button,
+#save-to-pocket-button,
+#pocket-button,
+#translations-button,
+#fxa-toolbar-menu-button,
+#tracking-protection-icon-container,
+#pageAction-urlbar-_testpilot-containers,
+.searchmode-switcher,
+#urlbar-searchmode-switcher,
+#appMenu-fxa-status2,
+#appMenu-fxa-label2 {
+  display: none !important;
 }
 
 .tab-background, #urlbar-background {
@@ -32,7 +49,7 @@
 
 #tabbrowser-tabs .tab-background:is([selected], [visuallyselected]),
 #tabbrowser-tabs .tabbrowser-tab:is([selected], [visuallyselected]) .tab-background {
-  --tab-background-color-selected: color-mix(in srgb, var(--rice-accent) 42%, var(--rice-background)) !important;
+  --tab-background-color-selected: color-mix(in srgb, var(--rice-accent) 38%, var(--rice-background)) !important;
   border-radius: 999px !important;
   opacity: 1 !important;
   background: var(--tab-background-color-selected) !important;
@@ -47,14 +64,14 @@
 
 #tabbrowser-tabs .tab-content[selected],
 #tabbrowser-tabs .tabbrowser-tab:is([selected], [visuallyselected]) .tab-content {
-  background-color: color-mix(in srgb, var(--rice-accent) 42%, var(--rice-background)) !important;
+  background-color: transparent !important;
   border-radius: 999px !important;
-  box-shadow: inset 0 0 0 1px var(--rice-accent) !important;
 }
 
 #tabbrowser-tabs .tab-content[selected] .tab-label,
 #tabbrowser-tabs .tabbrowser-tab:is([selected], [visuallyselected]) .tab-label {
   color: var(--rice-foreground) !important;
+  font-weight: 500 !important;
 }
 
 #navigator-toolbox #urlbar {
@@ -65,7 +82,7 @@
 }
 
 #navigator-toolbox #urlbar[open] {
-  border-radius: 20px !important;
+  border-radius: 16px !important;
   background-color: var(--rice-surface-high) !important;
 }
 
@@ -86,12 +103,12 @@
 }
 
 #urlbar[open] #urlbar-background {
-  border-radius: 20px !important;
+  border-radius: 16px !important;
   background: var(--rice-surface-high) !important;
 }
 
 .urlbarView-row-inner {
-  border-radius: 12px !important;
+  border-radius: 10px !important;
 }
 
 .urlbarView-row:is([selected], :hover) .urlbarView-row-inner {
@@ -102,4 +119,119 @@
 #navigator-toolbox :focus-visible, #sidebar-box :focus-visible {
   outline: 2px solid var(--rice-accent) !important;
   outline-offset: -2px !important;
+}
+
+/* Complete styling for context menus, popup menus and panels */
+menupopup,
+panel,
+panelview,
+.panel-subview-body,
+.panel-header,
+.panel-footer,
+.menupopup-arrowscrollbox,
+#appMenu-popup,
+#allTabsMenu-allTabsView,
+#unified-extensions-panel,
+#contentAreaContextMenu,
+#placesContext,
+#tabContextMenu,
+#toolbar-context-menu,
+#identity-popup,
+#downloadsPanel {
+  --panel-background: var(--rice-surface-high) !important;
+  --panel-color: var(--rice-foreground) !important;
+  --panel-border-color: var(--rice-outline) !important;
+  --arrowpanel-background: var(--rice-surface-high) !important;
+  --arrowpanel-color: var(--rice-foreground) !important;
+  --arrowpanel-border-color: var(--rice-outline) !important;
+  background: var(--rice-surface-high) !important;
+  background-color: var(--rice-surface-high) !important;
+  color: var(--rice-foreground) !important;
+  border-color: var(--rice-outline) !important;
+  color-scheme: dark !important;
+}
+
+menupopup,
+panelview {
+  border: 1px solid var(--rice-outline) !important;
+  border-radius: 12px !important;
+  padding: 4px !important;
+}
+
+menu,
+menuitem,
+.subviewbutton {
+  background: transparent !important;
+  color: var(--rice-foreground) !important;
+  border-radius: 8px !important;
+  padding: 5px 8px !important;
+}
+
+menu:where([_moz-menuactive="true"]),
+menuitem:where([_moz-menuactive="true"]),
+menu:hover,
+menuitem:hover,
+.subviewbutton:hover,
+.subviewbutton[selected="true"] {
+  background: color-mix(in srgb, var(--rice-accent) 24%, var(--rice-surface-high)) !important;
+  background-color: color-mix(in srgb, var(--rice-accent) 24%, var(--rice-surface-high)) !important;
+  color: var(--rice-foreground) !important;
+}
+
+menu:where([disabled="true"]),
+menuitem:where([disabled="true"]) {
+  color: color-mix(in srgb, var(--rice-foreground) 40%, transparent) !important;
+  background: transparent !important;
+}
+
+menuseparator,
+toolbarseparator {
+  border-top: 1px solid color-mix(in srgb, var(--rice-outline) 40%, transparent) !important;
+  border-bottom: none !important;
+  margin: 4px 6px !important;
+  background: transparent !important;
+}
+
+panel[type="autocomplete-richlistbox"],
+panel[type="autocomplete"],
+#PopupAutoComplete,
+.autocomplete-richlistbox {
+  background: var(--rice-surface-high) !important;
+  background-color: var(--rice-surface-high) !important;
+  color: var(--rice-foreground) !important;
+  border: 1px solid var(--rice-outline) !important;
+  border-radius: 12px !important;
+}
+
+.autocomplete-richlistitem {
+  color: var(--rice-foreground) !important;
+  border-radius: 8px !important;
+}
+
+.autocomplete-richlistitem[selected],
+.autocomplete-richlistitem:hover {
+  background-color: color-mix(in srgb, var(--rice-accent) 24%, var(--rice-surface-high)) !important;
+  color: var(--rice-foreground) !important;
+}
+
+tooltip {
+  background-color: var(--rice-surface-high) !important;
+  color: var(--rice-foreground) !important;
+  border: 1px solid var(--rice-outline) !important;
+  border-radius: 8px !important;
+  padding: 4px 8px !important;
+}
+
+findbar {
+  background-color: var(--rice-surface) !important;
+  color: var(--rice-foreground) !important;
+  border-top: 1px solid var(--rice-outline) !important;
+  border-radius: 12px 12px 0 0 !important;
+}
+
+findbar input {
+  background-color: var(--rice-surface-high) !important;
+  color: var(--rice-foreground) !important;
+  border: 1px solid var(--rice-outline) !important;
+  border-radius: 999px !important;
 }

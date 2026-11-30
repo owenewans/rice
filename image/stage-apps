@@ -31,6 +31,10 @@ cp -a "$work/dms/." "$root/usr/share/quickshell/dms/"
 tar --no-same-owner -xaf "$archives/dux-qt-base-0.4.75-qt6.12.1-x86_64.tar.zst" -C "$root"
 tar --no-same-owner -xJf "$archives/floorp-linux-x86_64.tar.xz" -C "$root/opt"
 ln -sfn /opt/floorp/floorp "$root/usr/bin/floorp"
+if [ -f "$root/opt/floorp/browser/chrome/icons/default/default128.png" ]; then
+    install -Dm644 "$root/opt/floorp/browser/chrome/icons/default/default128.png" "$root/usr/share/pixmaps/floorp.png"
+    install -Dm644 "$root/opt/floorp/browser/chrome/icons/default/default128.png" "$root/usr/share/icons/hicolor/128x128/apps/floorp.png"
+fi
 install -Dm755 "$work/dfiles-linux-amd64" "$root/usr/bin/dfiles"
 
 files="$root/usr/share/dbus-1/services"

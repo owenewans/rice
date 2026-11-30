@@ -1,0 +1,47 @@
+@import url("rice-palette.css");
+@import url("file:///usr/share/rice/theme/rice-palette.css");
+
+@-moz-document url-prefix("about:") {
+  :root,
+  body {
+    --in-content-page-background: var(--rice-background) !important;
+    --in-content-page-color: var(--rice-foreground) !important;
+    --in-content-box-background: var(--rice-surface) !important;
+    --in-content-box-background-odd: var(--rice-surface-high) !important;
+    --in-content-box-border-color: var(--rice-outline) !important;
+    --in-content-button-background: var(--rice-surface) !important;
+    --in-content-button-background-hover: var(--rice-surface-high) !important;
+    --in-content-button-background-active: var(--rice-accent) !important;
+    --in-content-primary-button-background: var(--rice-accent) !important;
+    --in-content-primary-button-text-color: var(--rice-on-accent) !important;
+    --in-content-accent-color: var(--rice-accent) !important;
+    --in-content-link-color: var(--rice-accent) !important;
+    --newtab-background-color: var(--rice-background) !important;
+    --newtab-text-primary-color: var(--rice-foreground) !important;
+    background-color: var(--rice-background) !important;
+    color: var(--rice-foreground) !important;
+    color-scheme: dark !important;
+  }
+
+  input:not([type="checkbox"]):not([type="radio"]),
+  textarea,
+  select {
+    background-color: var(--rice-surface-high) !important;
+    color: var(--rice-foreground) !important;
+    border: 1px solid var(--rice-outline) !important;
+    border-radius: 8px !important;
+  }
+
+  button,
+  .button {
+    background-color: var(--rice-surface) !important;
+    color: var(--rice-foreground) !important;
+    border: 1px solid var(--rice-outline) !important;
+    border-radius: 8px !important;
+  }
+
+  button:hover,
+  .button:hover {
+    background-color: var(--rice-surface-high) !important;
+  }
+}

@@ -1,12 +1,14 @@
 package main
 
 import (
+	"bufio"
 	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
 	"os/exec"
+	"strconv"
 	"strings"
 )
 
@@ -16,192 +18,257 @@ func installWizard() error {
 	if os.Geteuid() == 0 {
 		return fmt.Errorf("launch the installer as the live desktop user, not root")
 	}
-	err := runInstallerPages()
+	err := runInstallerTUI()
 	if errors.Is(err, errInstallCanceled) {
+		fmt.Println("\nInstallation canceled.")
 		return nil
-	}
-	if err != nil {
-		_, _ = installerDialog("--image=dialog-error", "--text="+escapeMarkup(err.Error()), "--button=Close:0")
 	}
 	return err
 }
 
-func runInstallerPages() error {
+func runInstallerTUI() error {
 	devices, err := listStorage()
 	if err != nil {
 		return err
 	}
-	args := []string{"--list", "--width=800", "--height=400", "--text=Select a disk for Artix. No changes are made until you confirm the review.", "--column=Device", "--column=Size", "--column=Model", "--column=Serial number", "--print-column=1", "--separator=|"}
-	firstRow := len(args)
+	reader := bufio.NewReader(os.Stdin)
+
+	fmt.Println("\033[1;35m=== Artix Linux Installer ===\033[0m")
+	fmt.Println()
+
+	type diskOption struct {
+		device *blockDevice
+		path   string
+		desc   string
+	}
+	var eligible []diskOption
 	for _, d := range devices {
 		if d != nil && d.Type == "disk" && d.Size >= minRootBytes && diskSummary(d).Reason == "" {
-			args = append(args, d.Path, fmt.Sprintf("%.1f GiB", float64(d.Size)/gib), d.Model, d.Serial)
+			desc := fmt.Sprintf("%-12s %8.1f GiB  %s", d.Path, float64(d.Size)/gib, d.Model)
+			eligible = append(eligible, diskOption{device: d, path: d.Path, desc: desc})
 		}
 	}
-	if len(args) == firstRow {
+	if len(eligible) == 0 {
 		return fmt.Errorf("no eligible disk found; unmount the target disk and try again")
 	}
-	disk, err := installerDialog(args...)
-	if err != nil {
-		return err
+
+	fmt.Println("\033[1mSelect a disk for Artix:\033[0m")
+	for i, opt := range eligible {
+		fmt.Printf("  \033[1;36m%d)\033[0m %s\n", i+1, opt.desc)
 	}
-	disk = strings.TrimSuffix(disk, "|")
-	mode, err := installerDialog("--list", "--width=520", "--height=250", "--text=Choose how to partition the disk.", "--column=Mode", "--column=Effect", "--print-column=1", "--separator=|", "Erase disk", "Delete every partition on the selected disk", "Use existing partitions", "Preserve the EFI partition and format only the selected root partition")
-	if err != nil {
-		return err
+	fmt.Println()
+
+	selectedDisk := ""
+	if len(eligible) == 1 {
+		selectedDisk = eligible[0].path
+		fmt.Printf("Using available disk: \033[1m%s\033[0m\n\n", selectedDisk)
+	} else {
+		for {
+			choiceStr := promptInput(reader, "Select disk number [1]", "1")
+			idx, err := strconv.Atoi(choiceStr)
+			if err == nil && idx >= 1 && idx <= len(eligible) {
+				selectedDisk = eligible[idx-1].path
+				break
+			}
+			fmt.Printf("Invalid choice. Please enter a number between 1 and %d.\n", len(eligible))
+		}
 	}
+
+	fmt.Println("\033[1mPartitioning mode:\033[0m")
+	fmt.Println("  \033[1;36m1)\033[0m Erase entire disk (Automatic)")
+	fmt.Println("  \033[1;36m2)\033[0m Use existing partitions (Manual ESP & Root)")
+	fmt.Println()
+
+	modeChoice := promptInput(reader, "Select partitioning mode [1]", "1")
+	erase := modeChoice != "2"
+
 	esp, root := "", ""
-	erase := strings.TrimSuffix(mode, "|") == "Erase disk"
 	if !erase {
 		for _, d := range devices {
-			if d == nil || d.Path != disk {
+			if d == nil || d.Path != selectedDisk {
 				continue
 			}
 			if d.Table != "gpt" {
 				return fmt.Errorf("manual mode requires an existing GPT partition table")
 			}
 			parts := d.Children
-			esp, err = chooseInstallPartition("Select the FAT32 EFI partition to preserve.", parts, func(p *blockDevice) bool {
+			esp, err = choosePartitionTUI(reader, "Select the FAT32 EFI partition to preserve:", parts, func(p *blockDevice) bool {
 				return p.PartType == espType && p.Filesystem == "vfat" && p.FSVersion == "FAT32" && p.Size >= minimumESPBytes
 			})
 			if err != nil {
 				return err
 			}
-			root, err = chooseInstallPartition("Select the partition to ERASE and format as XFS.", parts, func(p *blockDevice) bool { return p.Path != esp && p.PartType != espType && p.Size >= minRootBytes })
+			root, err = choosePartitionTUI(reader, "Select the partition to format as root (XFS):", parts, func(p *blockDevice) bool {
+				return p.Path != esp && p.PartType != espType && p.Size >= minRootBytes
+			})
 			if err != nil {
 				return err
 			}
 		}
 	}
-	plan, err := planStorage(devices, disk, erase, esp, root)
+
+	plan, err := planStorage(devices, selectedDisk, erase, esp, root)
 	if err != nil {
 		return err
 	}
-	graphicsField, graphicsChoices := "--field=Graphics driver:RO", mesaLabel
-	if nvidiaAvailable(liveInstallRoot) {
-		graphicsField, graphicsChoices = "--field=Graphics driver:CB", mesaLabel+"!"+nvidiaLabel
+
+	fmt.Println("\n\033[1mUser account & system settings:\033[0m")
+	username := promptInput(reader, "Username [artix]", "artix")
+	for {
+		if accountPattern.MatchString(username) && username != "root" {
+			break
+		}
+		fmt.Println("Username must start with a letter and contain only lowercase letters, digits, and underscores.")
+		username = promptInput(reader, "Username [artix]", "artix")
 	}
-	out, err := installerDialog("--form", "--width=560", "--text=System and user account", "--field=Username", "", "--field=Password:H", "", "--field=Confirm password:H", "", "--field=Computer name", "artix", "--field=Time zone", "UTC", "--field=Console keymap", "us", graphicsField, graphicsChoices)
-	if err != nil {
-		return err
+
+	var password string
+	for {
+		p1, err := promptPassword("Password: ")
+		if err != nil {
+			return err
+		}
+		if len(p1) < 8 || len(p1) > 256 {
+			fmt.Println("Password must be between 8 and 256 characters.")
+			continue
+		}
+		p2, err := promptPassword("Confirm password: ")
+		if err != nil {
+			return err
+		}
+		if p1 != p2 {
+			fmt.Println("Passwords do not match. Please try again.")
+			continue
+		}
+		password = p1
+		break
 	}
-	fields := strings.Split(strings.TrimSuffix(out, "|"), "|")
-	if len(fields) != 7 || fields[1] != fields[2] {
-		return fmt.Errorf("password entries differ or contain the unsupported character |")
+
+	hostname := promptInput(reader, "Computer name [artix]", "artix")
+	timezone := promptInput(reader, "Time zone [UTC]", "UTC")
+	keymap := promptInput(reader, "Console keymap [us]", "us")
+
+	nvidia := nvidiaAvailable(liveInstallRoot)
+
+	fmt.Println("\n\033[1mStartup settings:\033[0m")
+	autobootInput := promptInput(reader, "Automatically boot Artix without delay? [Y/n]", "y")
+	autoboot := strings.ToLower(autobootInput) != "n"
+
+	autologinInput := promptInput(reader, "Automatically log in without password? [y/N]", "n")
+	autologin := strings.ToLower(autologinInput) == "y"
+
+	o := installOptions{
+		Username:           username,
+		Password:           password,
+		Hostname:           hostname,
+		Timezone:           timezone,
+		Keyboard:           keymap,
+		NVIDIA:             nvidia,
+		Background:         "#16121F",
+		Foreground:         "#EDE7F6",
+		Accent:             "#A78BFA",
+		AutomaticallyBoot:  autoboot,
+		AutomaticallyLogin: autologin,
 	}
-	o := installOptions{Username: fields[0], Password: fields[1], Hostname: fields[3], Timezone: fields[4], Keyboard: fields[5], NVIDIA: fields[6] == nvidiaLabel}
-	out, err = installerDialog("--form", "--width=530", "--text=Appearance and startup", "--field=Background", "#16121F", "--field=Foreground", "#EDE7F6", "--field=Accent", "#A78BFA", "--field=Automatically boot Artix:CHK", "TRUE", "--field=Automatically log in (no password at startup):CHK", "FALSE")
-	if err != nil {
-		return err
-	}
-	fields = strings.Split(strings.TrimSuffix(out, "|"), "|")
-	if len(fields) != 5 {
-		return fmt.Errorf("invalid appearance or startup settings")
-	}
-	o.Background, o.Foreground, o.Accent = fields[0], fields[1], fields[2]
-	o.AutomaticallyBoot, o.AutomaticallyLogin = fields[3] == "TRUE", fields[4] == "TRUE"
+
 	if err := validateInstallOptions(o); err != nil {
 		return err
 	}
-	var review strings.Builder
-	fmt.Fprintf(&review, "Disk: %s — %s — %.1f GiB (%s)\n", plan.Disk.Path, plan.Disk.Model, float64(plan.Disk.Size)/gib, plan.Disk.Serial)
+
+	fmt.Println("\n\033[1;33m=== Installation Summary ===\033[0m")
+	fmt.Printf("Disk:        %s (%.1f GiB, %s)\n", plan.Disk.Path, float64(plan.Disk.Size)/gib, plan.Disk.Model)
 	if erase {
-		review.WriteString("WARNING: Every partition on this disk will be erased.\n")
+		fmt.Println("Mode:        Erase disk (all partitions on target disk will be replaced)")
+	} else {
+		fmt.Printf("Mode:        Manual (ESP: %s, Root: %s)\n", esp, root)
 	}
-	for _, op := range plan.Operations {
-		fmt.Fprintf(&review, "\n%s: %s %s %s %s", op.Action, op.Device, op.Partition, op.Filesystem, op.Mountpoint)
+	fmt.Printf("User:        %s on %s\n", o.Username, o.Hostname)
+	fmt.Printf("Locale:      Timezone %s, Keymap %s\n", o.Timezone, o.Keyboard)
+	fmt.Printf("Graphics:    %s\n", graphicsLabel(o.NVIDIA))
+	fmt.Printf("Autoboot:    %t\n", o.AutomaticallyBoot)
+	fmt.Printf("Autologin:   %t\n", o.AutomaticallyLogin)
+	fmt.Println()
+
+	confirm := promptInput(reader, "Proceed with installation? [y/N]", "n")
+	if strings.ToLower(confirm) != "y" {
+		return errInstallCanceled
 	}
-	fmt.Fprintf(&review, "\n\nAccount: %s on %s\nTime zone: %s — Keyboard: %s\nGraphics: %s\nTheme: %s / %s / %s\nAutomatically boot Artix: %t\nAutomatically log in: %t", o.Username, o.Hostname, o.Timezone, o.Keyboard, graphicsLabel(o.NVIDIA), o.Background, o.Foreground, o.Accent, o.AutomaticallyBoot, o.AutomaticallyLogin)
-	if _, err := installerDialog("--image=dialog-warning", "--width=640", "--text="+escapeMarkup(review.String()), "--button=Cancel:1", "--button=Install Artix:0"); err != nil {
-		return err
-	}
-	return executeInstaller(installRequest{Plan: plan, Options: o})
+
+	return executeInstallerTUI(installRequest{Plan: plan, Options: o})
 }
 
-func chooseInstallPartition(prompt string, parts []*blockDevice, keep func(*blockDevice) bool) (string, error) {
-	args := []string{"--list", "--width=560", "--height=280", "--text=" + prompt, "--column=Partition", "--column=Size", "--column=Filesystem", "--print-column=1", "--separator=|"}
+func choosePartitionTUI(reader *bufio.Reader, prompt string, parts []*blockDevice, keep func(*blockDevice) bool) (string, error) {
+	type partOpt struct {
+		path string
+		desc string
+	}
+	var eligible []partOpt
 	for _, p := range parts {
 		if p != nil && p.Type == "part" && !p.ReadOnly && len(p.Children) == 0 && firstMount(p) == "" && keep(p) {
-			args = append(args, p.Path, fmt.Sprintf("%.1f GiB", float64(p.Size)/gib), p.Filesystem)
+			desc := fmt.Sprintf("%-14s %8.1f GiB  %s", p.Path, float64(p.Size)/gib, p.Filesystem)
+			eligible = append(eligible, partOpt{path: p.Path, desc: desc})
 		}
 	}
-	if len(args) == 9 {
-		return "", fmt.Errorf("no eligible partition: %s", prompt)
+	if len(eligible) == 0 {
+		return "", fmt.Errorf("no eligible partition for: %s", prompt)
 	}
-	out, err := installerDialog(args...)
-	return strings.TrimSuffix(out, "|"), err
-}
-
-func installerDialog(args ...string) (string, error) {
-	cmd := installerCommand(args...)
-	out, err := cmd.Output()
-	if err != nil {
-		var exit *exec.ExitError
-		if errors.As(err, &exit) && (exit.ExitCode() == 1 || exit.ExitCode() == 252) {
-			return "", errInstallCanceled
+	fmt.Println("\033[1m" + prompt + "\033[0m")
+	for i, opt := range eligible {
+		fmt.Printf("  \033[1;36m%d)\033[0m %s\n", i+1, opt.desc)
+	}
+	for {
+		choice := promptInput(reader, "Select partition number [1]", "1")
+		idx, err := strconv.Atoi(choice)
+		if err == nil && idx >= 1 && idx <= len(eligible) {
+			return eligible[idx-1].path, nil
 		}
-		return "", fmt.Errorf("installer dialog failed: %w", err)
+		fmt.Printf("Invalid choice. Please enter a number between 1 and %d.\n", len(eligible))
 	}
-	return strings.TrimRight(string(out), "\r\n"), nil
 }
 
-func installerCommand(args ...string) *exec.Cmd {
-	cmd := exec.Command("yad", append([]string{"--title=Install Artix", "--window-icon=system-software-install", "--center", "--css=/usr/share/rice/installer/material.css"}, args...)...)
-	cmd.Env = append(os.Environ(), "GTK_THEME=Adwaita:dark")
-	return cmd
+func promptInput(reader *bufio.Reader, prompt, defaultVal string) string {
+	fmt.Printf("%s: ", prompt)
+	line, err := reader.ReadString('\n')
+	if err != nil && len(line) == 0 {
+		return defaultVal
+	}
+	val := strings.TrimSpace(line)
+	if val == "" {
+		return defaultVal
+	}
+	return val
 }
 
-func escapeMarkup(s string) string {
-	return strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;").Replace(s)
+func promptPassword(prompt string) (string, error) {
+	fmt.Print(prompt)
+	_ = exec.Command("stty", "-echo").Run()
+	defer func() {
+		_ = exec.Command("stty", "echo").Run()
+		fmt.Println()
+	}()
+	reader := bufio.NewReader(os.Stdin)
+	line, err := reader.ReadString('\n')
+	if err != nil && len(line) == 0 {
+		return "", err
+	}
+	return strings.TrimRight(line, "\r\n"), nil
 }
 
-func executeInstaller(req installRequest) error {
+func executeInstallerTUI(req installRequest) error {
 	data, err := json.Marshal(req)
 	if err != nil {
 		return err
 	}
+	fmt.Println("\n\033[1;35mStarting installation...\033[0m")
 	cmd := exec.Command("/usr/bin/doas", "-n", "/usr/bin/rice", "install", "apply")
 	cmd.Stdin = bytes.NewReader(data)
-	pipe, err := cmd.StdoutPipe()
-	if err != nil {
-		return err
+	cmd.Stdout = os.Stdout
+	cmd.Stderr = os.Stderr
+
+	if err := cmd.Run(); err != nil {
+		return fmt.Errorf("installation failed: %w", err)
 	}
-	cmd.Stderr = cmd.Stdout
-	var log bytes.Buffer
-	progress := installerCommand("--title=Installing Artix", "--width=820", "--height=500", "--text-info", "--tail", "--no-buttons", "--no-escape", "--fixed")
-	// Keep a pipe to the text window but continue logging if the user closes it.
-	viewer, viewerErr := progress.StdinPipe()
-	if viewerErr != nil {
-		return viewerErr
-	}
-	if err := progress.Start(); err != nil {
-		_ = viewer.Close()
-		return err
-	}
-	if err := cmd.Start(); err != nil {
-		_ = viewer.Close()
-		_ = progress.Process.Kill()
-		_ = progress.Wait()
-		return err
-	}
-	buf := make([]byte, 4096)
-	for {
-		n, e := pipe.Read(buf)
-		if n != 0 {
-			log.Write(buf[:n])
-			_, _ = viewer.Write(buf[:n])
-		}
-		if e != nil {
-			break
-		}
-	}
-	err = cmd.Wait()
-	_ = viewer.Close()
-	_ = progress.Process.Kill()
-	_ = progress.Wait()
-	if err != nil {
-		return fmt.Errorf("installation failed: %w\n\n%s", err, log.String())
-	}
-	_, err = installerDialog("--image=dialog-information", "--text=Installation complete. Restart and remove the live USB.", "--button=Close:0")
-	return err
+
+	fmt.Println("\n\033[1;32mInstallation complete! You can now reboot and remove the live installation media.\033[0m")
+	return nil
 }

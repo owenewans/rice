@@ -133,6 +133,7 @@ func configureInstalled(target, rootUUID string, o installOptions) error {
 	}
 	settings := map[string]string{
 		"auto_login_user": lyUser, "auto_login_session": lySession, "tty": "2", "start_cmd": "/usr/bin/rice-ly-start",
+		"full_color": "true", "box_title": "Artix", "hide_version_string": "true", "clock": "%H:%M", "text_in_center": "true",
 	}
 	if err := write("etc/ly/config.ini", updateSettings(string(ly), settings)); err != nil {
 		return err
@@ -142,11 +143,15 @@ func configureInstalled(target, rootUUID string, o installOptions) error {
 		timeout = "3"
 	}
 	return write("boot/EFI/rice/limine.conf", fmt.Sprintf(`timeout: %s
-interface_branding: Artix
+interface_branding: Artix Linux
 interface_branding_color: %s
 interface_help_color: %s
 term_background: FF%s
 term_foreground: %s
+interface_help_hidden: yes
+editor_enabled: no
+term_margin: 32
+term_margin_gradient: 4
 terse: yes
 
 /Artix
