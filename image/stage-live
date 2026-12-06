@@ -22,6 +22,7 @@ fi
 scripts=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 cp -a --no-preserve=ownership "$scripts/live/." "$root/"
 install -o 0 -g 0 -m 0644 "$scripts/live/etc/doas.conf" "$root/etc/doas.conf"
+rm -f -- "$root/home/artix/.config/fish/conf.d/rice.fish" "$root/home/artix/.config/foot/foot.ini"
 cp -a "$root/etc/skel/." "$root/home/artix/"
 chown -hR "$owner" "$root/home/artix"
 

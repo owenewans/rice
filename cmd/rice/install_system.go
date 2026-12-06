@@ -117,7 +117,7 @@ func configureInstalled(target, rootUUID string, o installOptions) error {
 	if err := installCommand("", "artix-chroot", target, "/usr/bin/pacman-key", "--init"); err != nil {
 		return err
 	}
-	if err := installCommand("", "artix-chroot", target, "/usr/bin/pacman-key", "--populate", "artix"); err != nil {
+	if err := installCommand("", "artix-chroot", target, "/usr/bin/pacman-key", "--populate", "artix", "archlinux"); err != nil {
 		return err
 	}
 	if err := inside("", "locale-gen"); err != nil {
@@ -135,18 +135,20 @@ func configureInstalled(target, rootUUID string, o installOptions) error {
 	if o.AutomaticallyLogin {
 		lyUser, lySession = o.Username, "rice"
 	}
-	settings := map[string]string{
-		"auto_login_user": lyUser, "auto_login_session": lySession, "tty": "2", "start_cmd": "/usr/bin/rice-ly-start",
-		"full_color": "true", "box_title": "Artix", "hide_version_string": "true", "clock": "%H:%M", "text_in_center": "true",
-	}
+	settings := map[string]string{"auto_login_user": lyUser, "auto_login_session": lySession}
 	if err := write("etc/ly/config.ini", updateSettings(string(ly), settings)); err != nil {
 		return err
 	}
+	return write("boot/EFI/rice/limine.conf", installedLimineConfig(rootUUID, o))
+}
+
+func installedLimineConfig(rootUUID string, o installOptions) string {
 	timeout := "no"
 	if o.AutomaticallyBoot {
-		timeout = "3"
+		timeout = "0"
 	}
-	return write("boot/EFI/rice/limine.conf", fmt.Sprintf(`timeout: %s
+	return fmt.Sprintf(`timeout: %s
+default_entry: 1
 interface_branding: Artix Linux
 interface_branding_color: %s
 interface_help_color: %s
@@ -163,7 +165,7 @@ terse: yes
     path: boot():/vmlinuz-linux
     module_path: boot():/initramfs-linux.img
     cmdline: root=UUID=%s rw
-`, timeout, o.Accent[1:], o.Accent[1:], o.Background[1:], o.Foreground[1:], rootUUID))
+`, timeout, o.Accent[1:], o.Accent[1:], o.Background[1:], o.Foreground[1:], rootUUID)
 }
 
 func updateSettings(original string, settings map[string]string) string {

@@ -1,0 +1,49 @@
+#!/bin/sh
+set -eu
+umask 077
+
+case "${1:-region}" in
+    region)
+        geometry=$(slurp -d -b '#16121f88' -c '#a78bfaff' -s '#a78bfa1f' -B '#25212ee6' -F 'JetBrainsMono Nerd Font' -w 2) || exit 0
+        [ -n "$geometry" ] || exit 0
+        set -- -g "$geometry"
+        ;;
+    full)
+        output=$(mmsg get all-monitors | python3 -c '
+import json, sys
+monitors = json.load(sys.stdin)["monitors"]
+print(next((m["name"] for m in monitors if m.get("active")), ""))
+')
+        set --
+        if [ -n "$output" ]; then set -- -o "$output"; fi
+        ;;
+    window)
+        geometry=$(mmsg get focusing-client | python3 -c '
+import json, sys
+window = json.load(sys.stdin)
+x, y, width, height = (int(window.get(k, 0)) for k in ("x", "y", "width", "height"))
+if width <= 0 or height <= 0:
+    sys.exit("no focused window")
+print(f"{x},{y} {width}x{height}")
+')
+        set -- -g "$geometry"
+        ;;
+    *)
+        echo 'usage: rice-shot [region|full|window]' >&2
+        exit 2
+        ;;
+esac
+
+pictures=$(xdg-user-dir PICTURES 2>/dev/null || true)
+if [ -z "$pictures" ] || [ "$pictures" = "$HOME" ]; then
+    pictures=$HOME/Pictures
+fi
+dir=$pictures/Screenshots
+mkdir -p "$dir"
+file=$(mktemp --suffix=.png "$dir/shot_$(date +%Y-%m-%d_%H-%M-%S)_XXXXXX")
+if ! grim "$@" "$file" || [ ! -s "$file" ]; then
+    rm -f -- "$file"
+    exit 1
+fi
+wl-copy --type image/png < "$file" || true
+dms notify 'Screenshot saved' "${file##*/}" --file "$file" -i "$file" -a Screenshot >/dev/null 2>&1 || true

@@ -2,5 +2,6 @@
 set -eu
 : "${MANGO_INSTANCE_SIGNATURE:?rice-dux must start inside Mango}"
 : "${WAYLAND_DISPLAY:?rice-dux requires the Mango Wayland display}"
-dbus-update-activation-environment WAYLAND_DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_DESKTOP XDG_SESSION_TYPE MANGO_INSTANCE_SIGNATURE
+export XDG_DATA_DIRS="$HOME/.local/share/flatpak/exports/share:/var/lib/flatpak/exports/share:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
+dbus-update-activation-environment WAYLAND_DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_DESKTOP XDG_SESSION_TYPE MANGO_INSTANCE_SIGNATURE XDG_DATA_DIRS
 exec dms run

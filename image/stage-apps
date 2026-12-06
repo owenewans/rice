@@ -16,17 +16,20 @@ trap 'rm -rf -- "$work"' EXIT
 trap 'exit 1' HUP INT TERM
 (
     cd "$archives"
+    # dux shell/files 2.1.2 and hysteria 2.12.3 release assets
     sha256sum -c <<'SUMS'
 3e3eeb235b64158ebd14c78113a4178bc9947b1a628238d74449327d69ecea9a  dms-full-amd64.tar.gz
 911dda0f8d6487e5fd19193c0738b6d7d505eb84e0ba44f50278ccf65cd41ff6  dfiles-linux-amd64.tar.gz
 7076851ea63a88cc1c44bf8b2619c5e247ab67b94d376f21a5a8b05c5cb207d5  dux-qt-base-0.4.75-qt6.12.1-x86_64.tar.zst
 3e9b1e5132d7b53b1ad968c7300281e90e6a0ef57d0656b1516202d686d25733  firefox-161.0.tar.xz
+8c7a68a906998b747a0db87586e364f995fbfddb95693ae6e2fdb68a6e920d3e  hysteria-linux-amd64
 SUMS
 )
 tar -xzf "$archives/dms-full-amd64.tar.gz" -C "$work"
 tar -xzf "$archives/dfiles-linux-amd64.tar.gz" -C "$work"
 install -Dm755 "$work/bin/dms" "$root/usr/bin/dms"
-mkdir -p "$root/usr/share/quickshell/dms" "$root/opt"
+mkdir -p "$root/usr/share/quickshell/dms" "$root/opt/firefox"
+install -Dm755 "$archives/hysteria-linux-amd64" "$root/usr/bin/hysteria"
 cp -a "$work/dms/." "$root/usr/share/quickshell/dms/"
 tar --no-same-owner -xaf "$archives/dux-qt-base-0.4.75-qt6.12.1-x86_64.tar.zst" -C "$root"
 tar --no-same-owner -xJf "$archives/firefox-161.0.tar.xz" --strip-components=1 -C "$root/opt/firefox"

@@ -1,0 +1,43 @@
+theme = "rice"
+confirm-before-quit = false
+draw-bold-text-with-light-colors = true
+hide-mouse-cursor-when-typing = true
+padding = [0, 0]
+env-vars = ["COLORTERM=truecolor"]
+
+[shell]
+program = "/usr/bin/fish"
+
+[editor]
+program = "vim"
+
+[window]
+opacity = 0.94
+decorations = "Disabled"
+
+[fonts]
+size = 15
+family = "JetBrainsMono Nerd Font"
+use-drawable-chars = true
+hinting = true
+
+[cursor]
+shape = "block"
+blinking = true
+blinking-interval = 500
+
+[scroll]
+multiplier = 3.0
+divider = 1.0
+
+[navigation]
+mode = "Plain"
+hide-if-single = true
+use-split = true
+
+[renderer]
+disable-unfocused-render = false
+disable-occluded-render = false
+
+[bindings]
+keys = [{ key = "м", with = "Control | Shift", action = "Paste", mode = "~Vi" }]

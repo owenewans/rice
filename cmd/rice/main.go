@@ -107,14 +107,21 @@ func applyTheme(root string) error {
 	if err := os.MkdirAll(dir, 0755); err != nil {
 		return err
 	}
+	palette := []string{"@bg@", color(bg), "@fg@", color(fg), "@accent@", color(accent),
+		"@onAccent@", onAccent, "@surface@", color(surface), "@high@", color(high), "@outline@", color(outline)}
+	tomlColors := strings.NewReplacer(palette...)
+	for i := 1; i < len(palette); i += 2 {
+		palette[i] = palette[i][1:]
+	}
+	fishColors := strings.NewReplacer(palette...)
 	for name, data := range map[string]string{
 		"dms.json":         string(dms) + "\n",
 		"mango.conf":       fmt.Sprintf("focus_color=0x%06xff\nborder_color=0x%06xff\nroot_color=0x%06xff\n", accent, outline, bg),
-		"foot.ini":         fmt.Sprintf("[colors-dark]\nbackground=%06x\nforeground=%06x\nregular0=%06x\nregular1=ff8b8b\nregular2=a8f0a0\nregular3=ffe082\nregular4=82b1ff\nregular5=%06x\nregular6=80deea\nregular7=%06x\nbright0=%06x\nbright1=ffb4ab\nbright2=b9f6ca\nbright3=ffffa5\nbright4=b388ff\nbright5=%06x\nbright6=a7ffeb\nbright7=ffffff\nselection-background=%06x\nselection-foreground=%s\nurls=%06x\n", bg, fg, bg, accent, fg, high, accent, accent, onAccent[1:], accent),
-		"starship.toml":    fmt.Sprintf(starshipTheme, color(accent), color(fg), color(surface)),
+		"rio.toml":         tomlColors.Replace(rioTheme),
+		"starship.toml":    tomlColors.Replace(starshipTheme),
 		"ly-vt-palette":    fmt.Sprintf("\x1b]P0%06x\x1b]P5%06x\x1b]P7%06x", bg, accent, fg),
 		"rice-palette.css": fmt.Sprintf(":root {\n  --rice-background: %s;\n  --rice-foreground: %s;\n  --rice-accent: %s;\n  --rice-on-accent: %s;\n  --rice-surface: %s;\n  --rice-surface-high: %s;\n  --rice-outline: %s;\n}\n", color(bg), color(fg), color(accent), onAccent, color(surface), color(high), color(outline)),
-		"fish_colors.fish": fmt.Sprintf("set -g fish_color_normal %06x\nset -g fish_color_command %06x --bold\nset -g fish_color_quote a8f0a0\nset -g fish_color_redirection %06x\nset -g fish_color_end %06x\nset -g fish_color_error ffb4ab\nset -g fish_color_param %06x\nset -g fish_color_comment %06x\nset -g fish_color_selection --background=%06x\nset -g fish_color_search_match --background=%06x\nset -g fish_color_operator %06x\nset -g fish_color_escape ffcc80\nset -g fish_color_autosuggestion %06x\nset -g fish_pager_color_progress %06x\nset -g fish_pager_color_prefix %06x --bold\nset -g fish_pager_color_completion %06x\nset -g fish_pager_color_description %06x\nset -g fish_pager_color_selected_background --background=%06x\n", fg, accent, fg, accent, fg, outline, surface, high, accent, outline, accent, accent, fg, outline, high),
+		"fish_colors.fish": fishColors.Replace(fishTheme),
 		"installer.css":    fmt.Sprintf("@define-color rice_bg %s;\n@define-color rice_fg %s;\n@define-color rice_accent %s;\n@define-color rice_on_accent %s;\n@define-color rice_surface %s;\n@define-color rice_high %s;\n@define-color rice_outline %s;\n", color(bg), color(fg), color(accent), onAccent, color(surface), color(high), color(outline)),
 	} {
 		if err := replace(filepath.Join(dir, name), data); err != nil {
@@ -130,9 +137,8 @@ func applyTheme(root string) error {
 		_ = replace(filepath.Join(floorpChrome, "rice-palette.css"), fmt.Sprintf(":root {\n  --rice-background: %s;\n  --rice-foreground: %s;\n  --rice-accent: %s;\n  --rice-on-accent: %s;\n  --rice-surface: %s;\n  --rice-surface-high: %s;\n  --rice-outline: %s;\n}\n", color(bg), color(fg), color(accent), onAccent, color(surface), color(high), color(outline)))
 	}
 	lyColors := map[string]string{
-		"full_color": "true", "bg": fmt.Sprintf("0x00%06x", bg), "fg": fmt.Sprintf("0x00%06x", fg),
-		"border_fg": fmt.Sprintf("0x00%06x", accent), "box_title": "Artix", "hide_version_string": "true",
-		"clock": "%H:%M", "text_in_center": "true",
+		"bg": fmt.Sprintf("0x00%06x", bg), "fg": fmt.Sprintf("0x00%06x", fg),
+		"border_fg": fmt.Sprintf("0x00%06x", accent),
 	}
 	if err := updateThemeFile(filepath.Join(root, "etc/ly/config.ini"), func(contents string) string {
 		return updateSettings(contents, lyColors)
@@ -143,10 +149,6 @@ func applyTheme(root string) error {
 		"term_background": fmt.Sprintf("FF%06X", bg), "term_foreground": fmt.Sprintf("%06X", fg),
 		"interface_branding_color": fmt.Sprintf("%06X", accent),
 		"interface_help_color":     fmt.Sprintf("%06X", accent),
-		"interface_help_hidden":    "yes",
-		"editor_enabled":           "no",
-		"term_margin":              "32",
-		"term_margin_gradient":     "4",
 	}
 	if err := updateThemeFile(filepath.Join(root, "boot/EFI/rice/limine.conf"), func(contents string) string {
 		global, entries, found := strings.Cut(contents, "\n/")

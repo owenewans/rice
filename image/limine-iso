@@ -31,6 +31,7 @@ timeout: 3
 default_entry: 1
 interface_branding: Artix Linux
 interface_branding_color: A78BFA
+interface_help_color: A78BFA
 term_background: FF16121F
 term_foreground: EDE7F6
 interface_help_hidden: yes

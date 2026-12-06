@@ -1,28 +1,8 @@
 #!/bin/sh
 set -eu
 
-state=${XDG_DATA_HOME:-$HOME/.local/share}/rice
-profile=$state/firefox-profile
-mkdir -p "$profile"
-
-# Remove legacy stylesheets to keep standard Firefox theme
-rm -rf "$profile/chrome" 2>/dev/null || :
-
-cat >"$profile/user.js" <<'USERJS'
-user_pref("toolkit.legacyUserProfileCustomizations.stylesheets", false);
-user_pref("browser.theme.toolbar-theme", 0);
-user_pref("browser.in-content.dark-mode", true);
-user_pref("layout.css.prefers-color-scheme.content-override", 0);
-user_pref("ui.systemUsesDarkTheme", 1);
-user_pref("widget.use-xdg-desktop-portal.file-picker", 1);
-user_pref("browser.aboutwelcome.enabled", false);
-user_pref("browser.startup.homepage_override.mstone", "ignore");
-user_pref("trailhead.firstrun.didSeeAboutWelcome", true);
-user_pref("browser.shell.checkDefaultBrowser", false);
-USERJS
-
-if [ ! -f "$profile/prefs.js" ]; then
-    cp "$profile/user.js" "$profile/prefs.js"
+profile=${XDG_DATA_HOME:-$HOME/.local/share}/rice/firefox-profile
+if [ -f "$profile/prefs.js" ]; then
+    exec /usr/bin/firefox --profile "$profile" "$@"
 fi
-
-exec /usr/bin/firefox --profile "$profile" "$@"
+exec /usr/bin/firefox "$@"

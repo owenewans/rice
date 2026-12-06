@@ -47,9 +47,18 @@ if [ ! -x "$root/usr/bin/doas" ] || [ ! -u "$root/usr/bin/doas" ]; then
     exit 1
 fi
 
+if [ ! -x "$root/usr/bin/hysteria" ]; then
+    echo 'Stage the Hysteria2 client with image/stage-apps first' >&2
+    exit 1
+fi
+
+if ! chroot "$root" /usr/bin/pacman -Qq mangowm >/dev/null 2>&1 ||
+   ! chroot "$root" /usr/bin/pacman-conf --repo-list | grep -Fxq extra; then
+    "$scripts/stage-mango" "$root"
+fi
 "$scripts/stage-root" "$root"
 "$scripts/stage-live" "$root"
-chroot "$root" /usr/bin/env LC_ALL=C.UTF-8 /usr/bin/foot --check-config -c /home/artix/.config/foot/foot.ini
+chroot "$root" /usr/bin/rio --version
 if ! chroot --userspec=artix:artix "$root" /usr/bin/doas -C /etc/doas.conf /usr/bin/rice install apply | grep -qx 'permit nopass'; then
     echo 'The live user must be allowed to run rice install apply without a password' >&2
     exit 1

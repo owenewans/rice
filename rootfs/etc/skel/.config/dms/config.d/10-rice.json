@@ -6,8 +6,8 @@
   "iconThemeDark": "Papirus-Dark",
   "iconThemeLight": "Papirus",
   "iconThemePerMode": true,
-  "mangoLayoutRadiusOverride": 16,
-  "mangoLayoutBorderSize": 1,
+  "mangoLayoutRadiusOverride": 10,
+  "mangoLayoutBorderSize": 2,
   "mangoLayoutGapsOverride": 8,
   "mangoLayoutGapsOutOverride": 12
 }

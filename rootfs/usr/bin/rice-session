@@ -33,6 +33,10 @@ export WLR_NO_HARDWARE_CURSORS=1
 
 exec dbus-run-session -- sh -c '
     set -eu
+    # initialize the PAM login keyring on the desktop bus
+    if command -v gnome-keyring-daemon >/dev/null 2>&1; then
+        gnome-keyring-daemon --start --components=secrets,pkcs11 >/dev/null || :
+    fi
     pipewire &
     pipewire_pid=$!
     wireplumber_pid=

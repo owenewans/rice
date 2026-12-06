@@ -1,0 +1,712 @@
+#!/usr/bin/env python3
+import fcntl
+import hashlib
+import ipaddress
+import json
+import os
+import signal
+import socket
+import subprocess
+import sys
+import time
+import urllib.parse
+from pathlib import Path
+
+BASE_DIR = Path.home() / ".config" / "dms" / "plugins" / "Hysteria2" / "data"
+PROFILES_FILE = BASE_DIR / "profiles.json"
+STATE_FILE = BASE_DIR / "state.json"
+
+RUNTIME_ROOT = Path(os.environ.get("XDG_RUNTIME_DIR") or f"/tmp/hy2-dms-{os.getuid()}") / "hy2-dms"
+CONFIG_FILE = RUNTIME_ROOT / "config.yaml"
+PID_FILE = RUNTIME_ROOT / "hy2.pid"
+LOG_FILE = RUNTIME_ROOT / "hy2.log"
+ENDPOINT_FILE = RUNTIME_ROOT / "endpoint.json"
+
+NFT_BIN = "/usr/bin/nft"
+NFT_TABLE = "hy2_dms"
+VPN_MARK = 0x485932
+HYSTERIA_BIN = "/usr/bin/hysteria"
+TUN_IFACE = "hytun0"
+
+
+def ensure_dirs():
+    BASE_DIR.mkdir(parents=True, exist_ok=True)
+    os.chmod(BASE_DIR, 0o700)
+    RUNTIME_ROOT.mkdir(parents=True, exist_ok=True)
+    os.chmod(RUNTIME_ROOT, 0o700)
+
+
+def load_json(path: Path, default):
+    if not path.exists():
+        return default
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except Exception:
+        return default
+
+
+def save_json(path: Path, data):
+    ensure_dirs()
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
+    os.chmod(tmp, 0o600)
+    tmp.replace(path)
+
+
+def default_state():
+    return {
+        "activeId": "",
+        "tun": True,
+        "socksPort": 1080,
+        "httpPort": 8080,
+        "lastError": "",
+    }
+
+
+def load_state():
+    s = default_state()
+    s.update(load_json(STATE_FILE, {}))
+    return s
+
+
+def load_profiles():
+    data = load_json(PROFILES_FILE, [])
+    return data if isinstance(data, list) else []
+
+
+def parse_hy2_uri(raw_uri: str):
+    uri = raw_uri.strip()
+    if not uri:
+        raise ValueError("Empty URI")
+
+    if uri.startswith("hy2://"):
+        scheme = "hy2"
+        rest = uri[len("hy2://"):]
+    elif uri.startswith("hysteria2://"):
+        scheme = "hysteria2"
+        rest = uri[len("hysteria2://"):]
+    else:
+        raise ValueError("URI must start with hy2:// or hysteria2://")
+
+    fragment = ""
+    if "#" in rest:
+        rest, fragment = rest.split("#", 1)
+        fragment = urllib.parse.unquote(fragment).strip()
+
+    query_str = ""
+    if "?" in rest:
+        rest, query_str = rest.split("?", 1)
+
+    if "/" in rest:
+        authority, _ = rest.split("/", 1)
+    else:
+        authority = rest
+
+    if not authority:
+        raise ValueError("Missing server host in URI")
+
+    auth = ""
+    if "@" in authority:
+        auth_part, hostport = authority.rsplit("@", 1)
+        auth = urllib.parse.unquote(auth_part)
+    else:
+        hostport = authority
+
+    host = ""
+    port = "443"
+    if hostport.startswith("["):
+        end_bracket = hostport.find("]")
+        if end_bracket == -1:
+            raise ValueError("Malformed IPv6 host in URI")
+        host = hostport[1:end_bracket]
+        after = hostport[end_bracket + 1:]
+        if after.startswith(":"):
+            port = after[1:] or "443"
+    elif ":" in hostport:
+        host, p = hostport.split(":", 1)
+        port = p or "443"
+    else:
+        host = hostport
+
+    if not host:
+        raise ValueError("Missing hostname in URI")
+
+    qs = urllib.parse.parse_qs(query_str, keep_blank_values=True)
+    def qget(key, default=""):
+        vals = qs.get(key)
+        return vals[0] if vals else default
+
+    sni = qget("sni", "")
+    insecure = qget("insecure", "0").lower() in ("1", "true", "yes")
+    obfs = qget("obfs", "")
+    obfs_password = qget("obfs-password", "")
+    pin_sha256 = qget("pinSHA256", "")
+    ech = qget("ech", "")
+
+    name = fragment or f"{host}:{port}"
+    pid = hashlib.sha256(uri.encode("utf-8")).hexdigest()[:12]
+
+    return {
+        "id": pid,
+        "name": name,
+        "uri": uri,
+        "scheme": scheme,
+        "host": host,
+        "port": port,
+        "auth": auth,
+        "sni": sni,
+        "insecure": insecure,
+        "obfs": obfs,
+        "obfsPassword": obfs_password,
+        "pinSHA256": pin_sha256,
+        "ech": ech,
+    }
+
+
+def resolve_server_ips(host: str):
+    v4 = []
+    v6 = []
+    try:
+        ip_obj = ipaddress.ip_address(host)
+        if ip_obj.version == 4:
+            v4.append(f"{ip_obj}/32")
+        else:
+            v6.append(f"{ip_obj}/128")
+        return v4, v6
+    except ValueError:
+        pass
+
+    try:
+        infos = socket.getaddrinfo(host, None, type=socket.SOCK_DGRAM)
+        seen = set()
+        for family, _, _, _, sockaddr in infos:
+            addr = sockaddr[0].split("%")[0]
+            if addr in seen:
+                continue
+            seen.add(addr)
+            if family == socket.AF_INET:
+                v4.append(f"{addr}/32")
+            elif family == socket.AF_INET6:
+                v6.append(f"{addr}/128")
+    except Exception:
+        pass
+    return v4, v6
+
+
+def nft(*args, rules=None):
+    command = [NFT_BIN, *args]
+    if os.getuid() != 0:
+        command = ["doas", "-n", *command]
+    result = subprocess.run(command, input=rules, text=True, capture_output=True, timeout=5)
+    if result.returncode:
+        raise RuntimeError("Kill switch: " + (result.stderr.strip() or "nft failed"))
+    return result.stdout
+
+
+def firewall_active():
+    return Path(NFT_BIN).exists() and f"table inet {NFT_TABLE}" in nft("list", "tables").splitlines()
+
+
+def port_set(port):
+    ranges = []
+    for item in port.split(","):
+        bounds = item.split("-")
+        if len(bounds) > 2 or any(not p.isascii() or not p.isdecimal() for p in bounds):
+            raise ValueError("Invalid Hysteria2 port or port range")
+        first, last = int(bounds[0]), int(bounds[-1])
+        if not (1 <= first <= last <= 65535):
+            raise ValueError("Invalid Hysteria2 port or port range")
+        ranges.append(str(first) if first == last else f"{first}-{last}")
+    return "{ " + ", ".join(ranges) + " }"
+
+
+def arm_firewall(endpoint=None, ports=None):
+    output = [f'oifname {{ "lo", "{TUN_IFACE}" }} accept']
+    output.append("meta skuid 0 ip protocol udp udp sport 68 udp dport 67 accept")
+    if endpoint:
+        family = "ip" if endpoint.version == 4 else "ip6"
+        output.append(f"meta mark {VPN_MARK} {family} daddr {endpoint} udp dport {ports} accept")
+        if endpoint.version == 6:
+            output.append("ip6 hoplimit 255 icmpv6 type { nd-router-solicit, nd-neighbor-solicit, nd-neighbor-advert } accept")
+    table = f"inet {NFT_TABLE}"
+    # replace the table atomically, without opening a direct route
+    nft("-f", "-", rules="\n".join([
+        f"add table {table}",
+        f"delete table {table}",
+        f"add table {table}",
+        f"add chain {table} output {{ type filter hook output priority filter + 10; policy drop; }}",
+        *(f"add rule {table} output {rule}" for rule in output),
+        f"add chain {table} forward {{ type filter hook forward priority filter + 10; policy drop; }}",
+        f'add rule {table} forward oifname "{TUN_IFACE}" accept',
+        f'add rule {table} forward iifname "{TUN_IFACE}" ct state established,related accept',
+        "",
+    ]))
+
+
+def protected_endpoint(profile, armed):
+    host = profile["host"]
+    if armed:
+        cached = load_json(ENDPOINT_FILE, {})
+        if cached.get("host") == host:
+            return ipaddress.ip_address(cached["ip"])
+    v4, v6 = resolve_server_ips(host)
+    if not (v4 or v6):
+        raise ValueError("Can't resolve the VPN server. Use its IP or disconnect before retrying DNS")
+    endpoint = ipaddress.ip_interface((v4 or v6)[0]).ip
+    save_json(ENDPOINT_FILE, {"host": host, "ip": str(endpoint)})
+    return endpoint
+
+
+def build_yaml(profile: dict, state: dict, endpoint=None) -> str:
+    host = str(endpoint) if endpoint else profile["host"]
+    port = profile["port"]
+    server = f"[{host}]:{port}" if ":" in host else f"{host}:{port}"
+
+    lines = [
+        f"server: {json.dumps(server)}",
+    ]
+    if profile.get("auth"):
+        lines.append(f"auth: {json.dumps(profile['auth'])}")
+
+    tls_lines = []
+    sni = profile.get("sni") or (profile["host"] if endpoint and host != profile["host"] else "")
+    if sni:
+        tls_lines.append(f"  sni: {json.dumps(sni)}")
+    if profile.get("insecure"):
+        tls_lines.append("  insecure: true")
+    if profile.get("pinSHA256"):
+        tls_lines.append(f"  pinSHA256: {json.dumps(profile['pinSHA256'])}")
+    if profile.get("ech"):
+        tls_lines.append(f"  ech: {json.dumps(profile['ech'])}")
+    if tls_lines:
+        lines.append("tls:")
+        lines.extend(tls_lines)
+
+    obfs = profile.get("obfs", "")
+    if obfs in ("salamander", "gecko"):
+        lines.append("obfs:")
+        lines.append(f"  type: {json.dumps(obfs)}")
+        lines.append(f"  {obfs}:")
+        lines.append(f"    password: {json.dumps(profile.get('obfsPassword', ''))}")
+
+    if endpoint:
+        lines.extend(["quic:", "  sockopts:", f"    fwmark: {VPN_MARK}"])
+
+    socks_port = int(state.get("socksPort") or 1080)
+    http_port = int(state.get("httpPort") or 8080)
+    lines.extend([
+        "socks5:",
+        f"  listen: {json.dumps(f'127.0.0.1:{socks_port}')}",
+        "http:",
+        f"  listen: {json.dumps(f'127.0.0.1:{http_port}')}",
+    ])
+
+    if state.get("tun"):
+        if endpoint:
+            v4_ips = [f"{endpoint}/32"] if endpoint.version == 4 else []
+        else:
+            v4_ips, _ = resolve_server_ips(host)
+        v4_excludes = ([] if endpoint else v4_ips) + [
+            "10.0.0.0/8",
+            "172.16.0.0/12",
+            "192.168.0.0/16",
+            "127.0.0.0/8",
+            "169.254.0.0/16",
+        ]
+        lines.extend([
+            "tun:",
+            f"  name: {json.dumps(TUN_IFACE)}",
+            "  mtu: 1360",
+            "  address:",
+            "    ipv4: 100.100.100.101/30",
+            "  route:",
+            "    ipv4:",
+            "      - 0.0.0.0/0",
+            "    ipv4Exclude:",
+        ])
+        for cidr in v4_excludes:
+            lines.append(f"      - {json.dumps(cidr)}")
+        lines.extend([
+            "    ipv6Exclude:",
+            '      - "::/0"',
+        ])
+
+    return "\n".join(lines) + "\n"
+
+
+def read_pid():
+    if not PID_FILE.exists():
+        return None
+    try:
+        pid = int(PID_FILE.read_text(encoding="utf-8").strip())
+        if pid > 0:
+            args = Path(f"/proc/{pid}/cmdline").read_bytes().split(b"\0")
+            if args == [os.fsencode(HYSTERIA_BIN), b"client", b"--disable-update-check", b"-c", os.fsencode(CONFIG_FILE), b""]:
+                return pid
+    except (OSError, ValueError):
+        pass
+    return None
+
+
+def pid_uid(pid: int):
+    try:
+        return Path(f"/proc/{pid}").stat().st_uid
+    except Exception:
+        return None
+
+
+def read_last_log_error():
+    if not LOG_FILE.exists():
+        return ""
+    try:
+        lines = [ln.strip() for ln in LOG_FILE.read_text(encoding="utf-8", errors="replace").splitlines() if ln.strip()]
+        if not lines:
+            return ""
+        for ln in reversed(lines[-15:]):
+            low = ln.lower()
+            if "error" in low or "fatal" in low or "failed" in low:
+                return ln
+        return lines[-1]
+    except Exception:
+        return ""
+
+
+def get_status(ok=True, error=""):
+    state = load_state()
+    profiles = load_profiles()
+    pid = read_pid()
+    tun_active = Path(f"/sys/class/net/{TUN_IFACE}").exists()
+    running = pid is not None and (not state["tun"] or tun_active)
+    try:
+        armed = firewall_active()
+    except (OSError, RuntimeError, subprocess.SubprocessError) as e:
+        armed = None
+        if state["tun"]:
+            error = error or str(e)
+
+    active_id = state.get("activeId", "")
+    active_profile = next((p for p in profiles if p["id"] == active_id), None)
+    if not active_profile and profiles:
+        active_profile = profiles[0]
+        state["activeId"] = active_profile["id"]
+        save_json(STATE_FILE, state)
+
+    safe_profiles = [
+        {
+            "id": p["id"],
+            "name": p["name"],
+            "host": p["host"],
+            "port": p["port"],
+            "sni": p.get("sni", ""),
+            "insecure": bool(p.get("insecure", False)),
+            "obfs": p.get("obfs", ""),
+        }
+        for p in profiles
+    ]
+
+    err_msg = error or state.get("lastError", "")
+    return {
+        "ok": ok,
+        "running": running,
+        "pid": pid or 0,
+        "tun": bool(state.get("tun", False)),
+        "tunActive": tun_active,
+        "killSwitchArmed": armed,
+        "activeId": active_profile["id"] if active_profile else "",
+        "activeName": active_profile["name"] if active_profile else "",
+        "activeServer": f"{active_profile['host']}:{active_profile['port']}" if active_profile else "",
+        "activeUri": active_profile["uri"] if active_profile else "",
+        "socksPort": int(state.get("socksPort") or 1080),
+        "httpPort": int(state.get("httpPort") or 8080),
+        "error": err_msg,
+        "profiles": safe_profiles,
+    }
+
+
+def stop_hysteria():
+    pid = read_pid()
+    if pid is not None:
+        uid = pid_uid(pid)
+        use_doas = (uid == 0 and os.getuid() != 0)
+        try:
+            if use_doas:
+                subprocess.run(["doas", "-n", "kill", "-TERM", str(pid)], capture_output=True, timeout=5)
+            else:
+                os.kill(pid, signal.SIGTERM)
+        except Exception:
+            pass
+
+        for _ in range(30):
+            if read_pid() is None:
+                break
+            time.sleep(0.1)
+
+        if read_pid() is not None:
+            try:
+                if use_doas:
+                    subprocess.run(["doas", "-n", "kill", "-KILL", str(pid)], capture_output=True, timeout=5)
+                else:
+                    os.kill(pid, signal.SIGKILL)
+            except Exception:
+                pass
+            time.sleep(0.2)
+
+    if read_pid() is not None:
+        raise RuntimeError("Failed to stop Hysteria2")
+    PID_FILE.unlink(missing_ok=True)
+
+
+def transport_rule(enable):
+    command = ["/usr/bin/ip", "-4", "rule"]
+    if os.getuid() != 0:
+        command = ["doas", "-n", *command]
+    rule = ["priority", "8990", "fwmark", str(VPN_MARK), "lookup", "main"]
+    subprocess.run([*command, "del", *rule], capture_output=True, timeout=5)
+    if enable:
+        result = subprocess.run([*command, "add", *rule], capture_output=True, text=True, timeout=5)
+        if result.returncode:
+            raise RuntimeError("VPN transport route: " + result.stderr.strip())
+
+
+def disarm_firewall():
+    if firewall_active():
+        nft("delete", "table", "inet", NFT_TABLE)
+    transport_rule(False)
+    ENDPOINT_FILE.unlink(missing_ok=True)
+
+
+def disconnect():
+    stop_hysteria()
+    disarm_firewall()
+    state = load_state()
+    state["lastError"] = ""
+    save_json(STATE_FILE, state)
+    return get_status()
+
+
+def start_hysteria(profile_id=None):
+    ensure_dirs()
+    state = load_state()
+    profiles = load_profiles()
+    if not profiles:
+        return get_status(ok=False, error="No Hysteria2 profiles configured")
+
+    if profile_id:
+        target = next((p for p in profiles if p["id"] == profile_id), None)
+        if not target:
+            return get_status(ok=False, error="Selected profile not found")
+        state["activeId"] = target["id"]
+    else:
+        target = next((p for p in profiles if p["id"] == state.get("activeId")), None) or profiles[0]
+        state["activeId"] = target["id"]
+
+    endpoint = None
+    if state["tun"]:
+        armed = firewall_active()
+        try:
+            ports = port_set(target["port"])
+            endpoint = protected_endpoint(target, armed)
+        except ValueError:
+            if not armed:
+                arm_firewall()
+                stop_hysteria()
+            raise
+        transport_rule(True)
+        arm_firewall(endpoint, ports)
+    stop_hysteria()
+    if not state["tun"]:
+        disarm_firewall()
+
+    state["lastError"] = ""
+    save_json(STATE_FILE, state)
+    yaml_text = build_yaml(target, state, endpoint)
+    CONFIG_FILE.unlink(missing_ok=True)
+    with os.fdopen(os.open(CONFIG_FILE, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w", encoding="utf-8") as config:
+        config.write(yaml_text)
+
+    try:
+        LOG_FILE.unlink(missing_ok=True)
+    except Exception:
+        pass
+
+    if state.get("tun"):
+        if os.getuid() == 0:
+            cmd = [HYSTERIA_BIN, "client", "--disable-update-check", "-c", str(CONFIG_FILE)]
+            with open(LOG_FILE, "w", encoding="utf-8") as logf:
+                proc = subprocess.Popen(cmd, stdout=logf, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, start_new_session=True)
+            PID_FILE.write_text(str(proc.pid), encoding="utf-8")
+        else:
+            # Disable IPv6 on hytun0 when server lacks IPv6 and allow asymmetric TUN routing
+            wrapper = (
+                'sysctl -qw net.ipv4.conf.all.rp_filter=2 net.ipv4.conf.default.rp_filter=2 2>/dev/null || true; '
+                'nohup "$1" client --disable-update-check -c "$2" >"$3" 2>&1 </dev/null & '
+                'pid=$!; echo "$pid" >"$4"; '
+                'for _ in 1 2 3 4 5 6 7 8 9 10; do '
+                '  if [ -d "/proc/sys/net/ipv6/conf/$5" ]; then sysctl -qw "net.ipv6.conf.$5.disable_ipv6=1" 2>/dev/null || true; break; fi; '
+                '  sleep 0.1; '
+                'done'
+            )
+            res = subprocess.run(
+                ["doas", "-n", "sh", "-c", wrapper, "_", HYSTERIA_BIN, str(CONFIG_FILE), str(LOG_FILE), str(PID_FILE), TUN_IFACE],
+                capture_output=True,
+                text=True,
+                timeout=10,
+            )
+            if res.returncode != 0:
+                err = (res.stderr or res.stdout or "Failed to elevate with doas").strip()
+                state["lastError"] = err
+                save_json(STATE_FILE, state)
+                return get_status(ok=False, error=err)
+    else:
+        cmd = [HYSTERIA_BIN, "client", "--disable-update-check", "-c", str(CONFIG_FILE)]
+        with open(LOG_FILE, "w", encoding="utf-8") as logf:
+            proc = subprocess.Popen(cmd, stdout=logf, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, start_new_session=True)
+        PID_FILE.write_text(str(proc.pid), encoding="utf-8")
+
+    for _ in range(50):
+        time.sleep(0.1)
+        if read_pid() is None:
+            raise RuntimeError(read_last_log_error() or "Hysteria2 exited immediately")
+        if not state["tun"] or Path(f"/sys/class/net/{TUN_IFACE}").exists():
+            return get_status()
+    raise RuntimeError("Hysteria2 is running but TUN isn't ready")
+
+
+def run_command():
+    args = sys.argv[1:]
+    cmd = args[0] if args else "status"
+
+    if cmd == "status":
+        print(json.dumps(get_status(), ensure_ascii=False))
+        return
+
+    if cmd == "add":
+        if len(args) < 2:
+            print(json.dumps(get_status(ok=False, error="Missing hy2:// URI"), ensure_ascii=False))
+            return
+        try:
+            prof = parse_hy2_uri(args[1])
+        except ValueError as e:
+            print(json.dumps(get_status(ok=False, error=str(e)), ensure_ascii=False))
+            return
+        profiles = [prof]
+        save_json(PROFILES_FILE, profiles)
+        state = load_state()
+        state["activeId"] = prof["id"]
+        state["lastError"] = ""
+        save_json(STATE_FILE, state)
+        if read_pid() is not None:
+            print(json.dumps(start_hysteria(prof["id"]), ensure_ascii=False))
+        else:
+            print(json.dumps(get_status(ok=True), ensure_ascii=False))
+        return
+
+    if cmd == "remove":
+        if len(args) < 2:
+            print(json.dumps(get_status(ok=False, error="Missing profile id"), ensure_ascii=False))
+            return
+        target_id = args[1]
+        state = load_state()
+        was_running = read_pid() is not None
+        if was_running and state.get("activeId") == target_id:
+            stop_hysteria()
+        profiles = [p for p in load_profiles() if p["id"] != target_id]
+        save_json(PROFILES_FILE, profiles)
+        if state.get("activeId") == target_id:
+            state["activeId"] = profiles[0]["id"] if profiles else ""
+            save_json(STATE_FILE, state)
+        print(json.dumps(get_status(ok=True), ensure_ascii=False))
+        return
+
+    if cmd == "select":
+        if len(args) < 2:
+            print(json.dumps(get_status(ok=False, error="Missing profile id"), ensure_ascii=False))
+            return
+        target_id = args[1]
+        profiles = load_profiles()
+        if not any(p["id"] == target_id for p in profiles):
+            print(json.dumps(get_status(ok=False, error="Profile not found"), ensure_ascii=False))
+            return
+        state = load_state()
+        state["activeId"] = target_id
+        state["lastError"] = ""
+        save_json(STATE_FILE, state)
+        if read_pid() is not None:
+            print(json.dumps(start_hysteria(target_id), ensure_ascii=False))
+        else:
+            print(json.dumps(get_status(ok=True), ensure_ascii=False))
+        return
+
+    if cmd == "set-tun":
+        if len(args) < 2:
+            print(json.dumps(get_status(ok=False, error="Missing tun boolean"), ensure_ascii=False))
+            return
+        enabled = args[1].lower() in ("1", "true", "yes", "on")
+        state = load_state()
+        changed = state["tun"] != enabled
+        running = read_pid() is not None
+        if not enabled and not running:
+            disarm_firewall()
+        state["tun"] = enabled
+        state["lastError"] = ""
+        save_json(STATE_FILE, state)
+        if changed and running:
+            print(json.dumps(start_hysteria(state.get("activeId")), ensure_ascii=False))
+        else:
+            print(json.dumps(get_status(ok=True), ensure_ascii=False))
+        return
+
+    if cmd == "set-ports":
+        if len(args) < 3:
+            print(json.dumps(get_status(ok=False, error="Usage: set-ports <socks> <http>"), ensure_ascii=False))
+            return
+        try:
+            sp = int(args[1])
+            hp = int(args[2])
+            if not (1024 <= sp <= 65535 and 1024 <= hp <= 65535 and sp != hp):
+                raise ValueError("Invalid or duplicate ports")
+        except Exception as e:
+            print(json.dumps(get_status(ok=False, error=str(e)), ensure_ascii=False))
+            return
+        state = load_state()
+        state["socksPort"] = sp
+        state["httpPort"] = hp
+        save_json(STATE_FILE, state)
+        if read_pid() is not None:
+            print(json.dumps(start_hysteria(state.get("activeId")), ensure_ascii=False))
+        else:
+            print(json.dumps(get_status(ok=True), ensure_ascii=False))
+        return
+
+    if cmd == "start":
+        pid_arg = args[1] if len(args) > 1 else None
+        print(json.dumps(start_hysteria(pid_arg), ensure_ascii=False))
+        return
+
+    if cmd == "stop":
+        print(json.dumps(disconnect(), ensure_ascii=False))
+        return
+
+    if cmd == "toggle":
+        result = disconnect() if read_pid() is not None or firewall_active() else start_hysteria()
+        print(json.dumps(result, ensure_ascii=False))
+        return
+
+    print(json.dumps(get_status(ok=False, error=f"Unknown command: {cmd}"), ensure_ascii=False))
+
+
+def main():
+    ensure_dirs()
+    with (RUNTIME_ROOT / "ctl.lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        try:
+            run_command()
+        except (ValueError, RuntimeError, OSError, subprocess.SubprocessError) as e:
+            state = load_state()
+            state["lastError"] = str(e)
+            save_json(STATE_FILE, state)
+            print(json.dumps(get_status(ok=False, error=str(e)), ensure_ascii=False))
+
+
+if __name__ == "__main__":
+    main()

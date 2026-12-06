@@ -1,0 +1,22 @@
+{
+    "id": "hysteria2",
+    "name": "Hysteria2 VPN",
+    "description": "Manage Hysteria2 VPN configs (hy2://) with Proxy and built-in TUN mode",
+    "version": "1.0.0",
+    "author": "owenewans",
+    "type": "composite",
+    "capabilities": ["daemon", "dankbar-widget", "control-center"],
+    "icon": "vpn_lock",
+    "components": {
+        "daemon": "./Hysteria2Daemon.qml",
+        "widget": "./Hysteria2Widget.qml"
+    },
+    "settings": "./Hysteria2Settings.qml",
+    "requires_dms": ">=1.5.0",
+    "dependencies": ["hysteria", "python3"],
+    "permissions": [
+        "settings_read",
+        "settings_write",
+        "process"
+    ]
+}

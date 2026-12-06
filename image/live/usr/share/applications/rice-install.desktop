@@ -1,7 +1,7 @@
 [Desktop Entry]
 Name=Install Artix
 GenericName=System Installer
-Exec=foot -T "Install Artix" /usr/bin/rice install
+Exec=rio --title "Install Artix" -e /usr/bin/rice install
 Icon=system-software-install
 Terminal=false
 Type=Application

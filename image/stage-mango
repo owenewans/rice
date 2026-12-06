@@ -1,0 +1,23 @@
+#!/bin/sh
+set -eu
+
+if [ "$#" -ne 1 ]; then
+    echo 'Usage: stage-mango ARTIX_TARGET_ROOT' >&2
+    exit 2
+fi
+root=$(realpath -e "$1")
+if [ "$root" = / ] || [ ! -f "$root/etc/artix-release" ] || [ ! -d "$root/etc/runit/runsvdir" ]; then
+    echo 'A separate Artix runit target root is required' >&2
+    exit 1
+fi
+
+artix-chroot "$root" /bin/sh -eu -s <<'INSTALL'
+if ! pacman -Qq artix-archlinux-support >/dev/null 2>&1; then
+    pacman -Syu --noconfirm --needed artix-archlinux-support
+fi
+if ! pacman-conf --repo-list | grep -Fxq extra; then
+    pacman-key --populate archlinux
+    printf '\n[extra]\nInclude = /etc/pacman.d/mirrorlist-arch\n' >> /etc/pacman.conf
+fi
+pacman -Syu --noconfirm --needed extra/mangowm
+INSTALL
