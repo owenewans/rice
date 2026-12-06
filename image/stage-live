@@ -22,6 +22,39 @@ fi
 scripts=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 cp -a --no-preserve=ownership "$scripts/live/." "$root/"
 install -o 0 -g 0 -m 0644 "$scripts/live/etc/doas.conf" "$root/etc/doas.conf"
+python3 - "$scripts/../rootfs/etc/skel/.config/dms/plugins/Hysteria2/hy2ctl" "$root/etc/doas.conf" "${owner%%:*}" <<'PY'
+import ast
+import pathlib
+import re
+import sys
+
+plugin, doas_conf, uid = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2]), int(sys.argv[3])
+source = plugin.read_text()
+match = re.search(r"wrapper = \(\s*(.*?)\s*\)\s*\n\s*res = subprocess\.run", source, re.S)
+assert match, "Hysteria2 TUN wrapper not found"
+wrapper = "".join(
+    ast.literal_eval(line.strip())
+    for line in match[1].splitlines()
+    if line.strip().startswith(("'", '"'))
+)
+assert 'nohup "$1"' in wrapper
+
+
+def quote(arg):
+    return '"' + arg.replace("\\", "\\\\").replace('"', '\\"') + '"'
+
+
+rules = [
+    "permit nopass artix as root cmd /usr/bin/nft",
+    "permit nopass artix as root cmd /usr/bin/ip",
+    "permit nopass artix as root cmd kill",
+]
+for runtime in (f"/run/user/{uid}/hy2-dms", f"/tmp/hy2-dms-{uid}/hy2-dms"):
+    argv = ["-c", wrapper, "_", "/usr/bin/hysteria", f"{runtime}/config.yaml", f"{runtime}/hy2.log", f"{runtime}/hy2.pid", "hytun0"]
+    rules.append("permit nopass artix as root cmd sh args " + " ".join(quote(arg) for arg in argv))
+with doas_conf.open("a") as file:
+    file.write("\n# hysteria2 tun helpers\n" + "\n".join(rules) + "\n")
+PY
 rm -f -- "$root/home/artix/.config/fish/conf.d/rice.fish" "$root/home/artix/.config/foot/foot.ini"
 cp -a "$root/etc/skel/." "$root/home/artix/"
 chown -hR "$owner" "$root/home/artix"
