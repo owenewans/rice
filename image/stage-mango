@@ -11,7 +11,17 @@ if [ "$root" = / ] || [ ! -f "$root/etc/artix-release" ] || [ ! -d "$root/etc/ru
     exit 1
 fi
 
+# pacman needs the chroot root listed in /proc/self/mountinfo
+if ! mountpoint -q "$root"; then
+    mount --bind "$root" "$root"
+    trap 'umount "$root"' EXIT
+fi
+
 artix-chroot "$root" /bin/sh -eu -s <<'INSTALL'
+if [ ! -s /etc/pacman.d/gnupg/trustdb.gpg ]; then
+    pacman-key --init
+fi
+pacman-key --populate artix
 if ! pacman -Qq artix-archlinux-support >/dev/null 2>&1; then
     pacman -Syu --noconfirm --needed artix-archlinux-support
 fi

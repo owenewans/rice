@@ -1,0 +1,69 @@
+#!/bin/sh
+set -eu
+
+if [ "$#" -ne 3 ]; then
+    echo 'Usage: stage-live-initramfs ARTIX-LIVE.iso ARTIX_TARGET_ROOT OUTPUT.img' >&2
+    exit 2
+fi
+source_iso=$(realpath -e "$1")
+root=$(realpath -e "$2")
+output=$(realpath -m "$3")
+case "$output" in
+    "$root"/*) echo 'Write the initramfs outside its root filesystem' >&2; exit 1 ;;
+esac
+if [ -e "$output" ]; then
+    echo 'Output file already exists' >&2
+    exit 1
+fi
+if [ "$(id -u)" -ne 0 ]; then
+    echo 'Run as root to preserve target ownership and permissions' >&2
+    exit 1
+fi
+work=$(mktemp -d)
+trap 'rm -rf -- "$work"' EXIT
+trap 'exit 1' HUP INT TERM
+case "$work" in
+    "$root"/*) echo 'Set TMPDIR outside the target root' >&2; exit 1 ;;
+esac
+if [ ! -x "$root/usr/bin/mkinitcpio" ] || [ ! -f "$root/etc/mkinitcpio.d/linux.preset" ]; then
+    echo 'The target must have mkinitcpio and the linux package installed' >&2
+    exit 1
+fi
+if ! mountpoint -q "$root"; then
+    mount --bind "$root" "$root"
+    trap 'umount "$root"; rm -rf -- "$work"' EXIT
+fi
+
+# reuse the Artix live hooks; the stock ISO initramfs carries them under /hooks
+xorriso -osirrox on -indev "$source_iso" \
+    -extract /boot/initramfs-x86_64.img "$work/initramfs" >/dev/null
+mkdir "$work/extract"
+(cd "$work/extract" && lsinitcpio -x "$work/initramfs")
+initcpio=$root/usr/lib/initcpio
+install -d -o 0 -g 0 -m 0755 "$initcpio/hooks" "$initcpio/install"
+for hook in artix artix_loop_mnt artix_shutdown; do
+    install -o 0 -g 0 -m 0755 "$work/extract/hooks/$hook" "$initcpio/hooks/$hook"
+done
+cat >"$initcpio/install/artix" <<'HOOK'
+build() {
+    add_runscript
+    add_binary dmsetup
+    add_binary losetup
+    map add_module dm-mod dm-snapshot loop squashfs overlay
+}
+HOOK
+for hook in artix_loop_mnt artix_shutdown; do
+    printf 'build() {\n    add_runscript\n}\n' >"$initcpio/install/$hook"
+done
+chmod 0644 "$initcpio/install/artix" "$initcpio/install/artix_loop_mnt" "$initcpio/install/artix_shutdown"
+cat >"$root/etc/mkinitcpio-live.conf" <<'CONF'
+MODULES=()
+FILES=()
+HOOKS=(base udev artix_shutdown artix artix_loop_mnt block kms keyboard filesystems)
+COMPRESSION="zstd"
+CONF
+chmod 0644 "$root/etc/mkinitcpio-live.conf"
+
+artix-chroot "$root" /usr/bin/mkinitcpio -k /boot/vmlinuz-linux \
+    -c /etc/mkinitcpio-live.conf -g /boot/live-initramfs.img
+mv "$root/boot/live-initramfs.img" "$output"
