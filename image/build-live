@@ -64,6 +64,18 @@ if ! chroot --userspec=artix:artix "$root" /usr/bin/doas -C /etc/doas.conf /usr/
     exit 1
 fi
 install -Dm644 "$efi" "$root/usr/share/rice/boot/BOOTX64.EFI"
+# every external command rice install runs must exist in the live root;
+# fail the build here instead of on the target machine
+missing=$(chroot "$root" /bin/sh -c '
+    for b in artix-chroot blkid chpasswd chroot cp doas efibootmgr locale-gen \
+             lsblk mkfs.fat mkfs.xfs mount mountpoint mv pacman pacman-key \
+             parted passwd rsync stty sync udevadm umount useradd userdel; do
+        command -v "$b" >/dev/null 2>&1 || printf "%s " "$b"
+    done')
+if [ -n "$missing" ]; then
+    echo "Missing installer commands in the target root: $missing" >&2
+    exit 1
+fi
 if [ -z "$live_initramfs" ]; then
     live_initramfs=$work/live-initramfs.img
     "$scripts/stage-live-initramfs" "$source_iso" "$root" "$live_initramfs"
