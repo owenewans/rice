@@ -2,7 +2,7 @@
 set -eu
 
 if [ "$#" -ne 4 ] && [ "$#" -ne 5 ]; then
-    echo 'Usage: build-live ARTIX-LIVE.iso BOOTX64.EFI ARTIX_TARGET_ROOT OUTPUT.iso [ARTIX-LIVE-INITRAMFS.img]' >&2
+    echo 'Usage: build-live ARTIX-LIVE.iso BOOTX64.EFI ARTIX_TARGET_ROOT OUTPUT.iso [LIVE-INITRAMFS.img]' >&2
     exit 2
 fi
 source_iso=$(realpath -e "$1")
@@ -64,5 +64,9 @@ if ! chroot --userspec=artix:artix "$root" /usr/bin/doas -C /etc/doas.conf /usr/
     exit 1
 fi
 install -Dm644 "$efi" "$root/usr/share/rice/boot/BOOTX64.EFI"
+if [ -z "$live_initramfs" ]; then
+    live_initramfs=$work/live-initramfs.img
+    "$scripts/stage-live-initramfs" "$source_iso" "$root" "$live_initramfs"
+fi
 mksquashfs "$root" "$work/rootfs.img" -comp zstd -noappend -no-progress -one-file-system
-"$scripts/limine-iso" "$source_iso" "$efi" "$output" "$work/rootfs.img" "$root/boot/vmlinuz-linux" "$live_initramfs"
+"$scripts/grub-iso" "$source_iso" "$output" "$work/rootfs.img" "$root/boot/vmlinuz-linux" "$live_initramfs"

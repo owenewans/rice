@@ -1,0 +1,85 @@
+#!/bin/sh
+set -eu
+
+if [ "$#" -ne 5 ]; then
+    echo 'Usage: grub-iso ARTIX-LIVE.iso OUTPUT.iso ROOTFS.img KERNEL LIVE-INITRAMFS.img' >&2
+    exit 2
+fi
+source_iso=$(realpath -e "$1")
+output_iso=$(realpath -m "$2")
+rootfs=$(realpath -e "$3")
+kernel=$(realpath -e "$4")
+initramfs=$(realpath -e "$5")
+[ ! -e "$output_iso" ] || { echo 'Output file already exists' >&2; exit 1; }
+work=$(mktemp -d)
+trap 'rm -rf -- "$work"' EXIT
+trap 'exit 1' HUP INT TERM
+
+# keep the source volume label: the live initramfs locates LiveOS by it
+label=$(xorriso -osirrox on -indev "$source_iso" -pvd_info 2>/dev/null |
+    awk '/^Volume Id +:/ { print $4 }')
+case "$label" in
+    ARTIX_[A-Z0-9_]*) ;;
+    *) echo 'Could not identify Artix ISO volume label' >&2; exit 1 ;;
+esac
+
+tree=$work/tree
+mkdir "$tree"
+mkdir -p "$tree/boot/grub" "$tree/LiveOS"
+xorriso -osirrox on -indev "$source_iso" \
+    -extract /boot/intel-ucode.img "$tree/boot/intel-ucode.img" \
+    -extract /boot/amd-ucode.img "$tree/boot/amd-ucode.img" >/dev/null 2>&1
+cp --reflink=auto "$kernel" "$tree/boot/vmlinuz-x86_64"
+cp --reflink=auto "$initramfs" "$tree/boot/initramfs-x86_64.img"
+cp --reflink=auto "$rootfs" "$tree/LiveOS/rootfs.img"
+hash=$(md5sum <"$rootfs")
+printf '%s  rootfs.img\n' "${hash%% *}" >"$tree/LiveOS/rootfs.img.md5"
+cat >"$tree/boot/grub/grub.cfg" <<CONFIG
+set timeout=3
+set default=0
+
+search --no-floppy --file --set=root /boot/grub/grub.cfg
+
+menuentry 'Artix Linux' {
+    linux /boot/vmlinuz-x86_64 label=$label lang=en_US keytable=us tz=UTC
+    initrd /boot/intel-ucode.img /boot/amd-ucode.img /boot/initramfs-x86_64.img
+}
+CONFIG
+
+# grub loads its modules from the medium; grub-mkrescue builds the bios and uefi cores
+cp -a /usr/lib/grub/i386-pc "$tree/boot/grub/"
+cp -a /usr/lib/grub/x86_64-efi "$tree/boot/grub/"
+grub-mkrescue -o "$work/rescue.iso" "$tree" -- -volid "$label" >/dev/null
+xorriso -osirrox on -indev "$work/rescue.iso" \
+    -extract /boot/grub/i386-pc/eltorito.img "$tree/boot/grub/i386-pc/eltorito.img" >/dev/null
+
+# the rescue efi core only sees filesystems it was built with; build our own
+# so the iso9660 medium is searchable before any module load from disk
+cat >"$work/early.cfg" <<'EARLY'
+search --no-floppy --file --set=root /boot/grub/grub.cfg
+set prefix=($root)/boot/grub
+configfile $prefix/grub.cfg
+EARLY
+grub-mkimage -O x86_64-efi -o "$work/bootx64.efi" -p /boot/grub -c "$work/early.cfg" \
+    all_video configfile echo fat gzio iso9660 linux normal part_gpt part_msdos \
+    search search_fs_file search_fs_uuid search_label sleep test
+truncate -s 4M "$tree/boot/efi.img"
+mkfs.fat "$tree/boot/efi.img" >/dev/null
+mmd -i "$tree/boot/efi.img" ::/EFI ::/EFI/BOOT
+mcopy -i "$tree/boot/efi.img" "$work/bootx64.efi" ::/EFI/BOOT/BOOTX64.EFI
+mkdir -p "$tree/EFI/BOOT"
+cp "$work/bootx64.efi" "$tree/EFI/BOOT/BOOTX64.EFI"
+
+# repack without grub-mkrescue's hfs+ copy: it steals the volume label from
+# the iso9660 medium. gpt + grub mbr: uefi firmware and bios both find a boot
+# partition, and partition_offset 16 keeps the label on the iso9660 partition
+xorriso -as mkisofs -volid "$label" -appid 'Artix Linux Live' -r -graft-points \
+    --sort-weight 0 / --sort-weight 1 /boot \
+    --grub2-mbr /usr/lib/grub/i386-pc/boot_hybrid.img -partition_offset 16 \
+    -appended_part_as_gpt \
+    -b boot/grub/i386-pc/eltorito.img -c boot.catalog \
+    -no-emul-boot -boot-load-size 4 -boot-info-table --grub2-boot-info \
+    -eltorito-alt-boot -append_partition 2 0xef "$tree/boot/efi.img" \
+    -e --interval:appended_partition_2:all:: -iso_mbr_part_type 0x00 -no-emul-boot \
+    -o "$work/image.iso" "$tree" >/dev/null
+mv "$work/image.iso" "$output_iso"

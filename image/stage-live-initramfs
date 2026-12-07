@@ -49,7 +49,9 @@ build() {
     add_runscript
     add_binary dmsetup
     add_binary losetup
-    map add_module dm-mod dm-snapshot loop squashfs overlay
+    # label the live medium when it is an optical drive
+    add_binary /usr/lib/udev/cdrom_id
+    add_udev_rule 60-cdrom_id.rules
 }
 HOOK
 for hook in artix_loop_mnt artix_shutdown; do
@@ -57,7 +59,7 @@ for hook in artix_loop_mnt artix_shutdown; do
 done
 chmod 0644 "$initcpio/install/artix" "$initcpio/install/artix_loop_mnt" "$initcpio/install/artix_shutdown"
 cat >"$root/etc/mkinitcpio-live.conf" <<'CONF'
-MODULES=()
+MODULES=(loop dm-snapshot squashfs overlay)
 FILES=()
 HOOKS=(base udev artix_shutdown artix artix_loop_mnt block kms keyboard filesystems)
 COMPRESSION="zstd"
