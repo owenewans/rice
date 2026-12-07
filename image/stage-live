@@ -68,6 +68,9 @@ for grp in video input seat audio; do
     fi
 done
 
+# live console passwords: artix for both accounts
+printf 'root:artix\nartix:artix\n' | chroot "$root" /usr/bin/chpasswd
+
 # Ensure POSIX shared memory directory exists
 mkdir -p "$root/dev/shm"
 chmod 1777 "$root/dev/shm"
